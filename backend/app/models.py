@@ -475,3 +475,41 @@ class QuizAttempt(Base, TimestampMixin):
     answers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class MemoryEvent(Base, TimestampMixin):
+    """Structured long-term memory: one row per interaction worth remembering."""
+
+    __tablename__ = "memory_events"
+    __table_args__ = (
+        Index("ix_memory_events_user_time", "user_id", "created_at"),
+        Index("ix_memory_events_user_kind", "user_id", "kind"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    persona_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("ai_personas.id", ondelete="SET NULL"), nullable=True
+    )
+    post_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("posts.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), default="chat", nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    detail: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    weight: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
+    embedding: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    embedding_model: Mapped[str] = mapped_column(String(32), default="hash128", nullable=False)
+    source: Mapped[str] = mapped_column(String(16), default="ai_reply", nullable=False)
+
+
+class UserModel(Base, TimestampMixin):
+    """Consolidated picture of one learner, rebuilt from memory events."""
+
+    __tablename__ = "user_models"
+
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    traits: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    event_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)

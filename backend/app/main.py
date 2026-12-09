@@ -21,6 +21,7 @@ from app.routers import auth as auth_router
 from app.routers import feed as feed_router
 from app.routers import learning as learning_router
 from app.routers import materials as materials_router
+from app.routers import memory as memory_router
 from app.routers import notifications as notifications_router
 from app.routers import packs as packs_router
 from app.routers import posts as posts_router
@@ -113,6 +114,7 @@ api.include_router(feed_router.router)
 api.include_router(posts_router.router)
 api.include_router(learning_router.router)
 api.include_router(materials_router.router)
+api.include_router(memory_router.router)
 api.include_router(notifications_router.router)
 api.include_router(admin_router.router)
 api.include_router(ai_router.router)

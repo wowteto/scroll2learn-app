@@ -277,7 +277,7 @@ SMTP_TLS=true
 cd backend
 $env:PYTHONPATH='.'
 .\.venv\Scripts\python.exe -m pytest -q
-# 150 passed
+# 162 passed
 
 # 前端
 cd frontend
@@ -285,7 +285,7 @@ npm run typecheck
 npm run build
 ```
 
-- 150 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
+- 162 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
   AI 关系与互聊、测验、目标解析、解释评估、通知、管理权限、Prompt 版本、UTC 时间、失败降级、
   Provider 协议（OpenAI/Anthropic/Ollama 请求体与流式解析、错误分类、Key 脱敏）、本机配置、
   SSRF、CSRF、包格式/幂等/私有不导出、RLS 静态检查
@@ -367,8 +367,9 @@ docker compose up -d --build
   - `openspec/changes/archive/2026-12-09-pluggable-ai-providers/`
   - `openspec/changes/archive/2026-12-09-content-packs/`
   - `openspec/changes/archive/2026-12-09-pack-catalog/`
-- 主规格：`identity-access`、`feed-experience`、`ai-content`、`learning-engine`、`experience-ui`、`platform-ops`、`adaptive-feed`、`persona-continuity`、`textbook-import`、`topic-track`、`source-verification`、`web-grounding`、`content-reporting`、`account-auth`、`legal-policies`、`local-ai-setup`、`ai-providers`、`content-packs`
-- 校验：`openspec validate --specs --strict` → **18 passed**
+  - `openspec/changes/archive/2026-12-10-long-term-memory/`
+- 主规格：`identity-access`、`feed-experience`、`ai-content`、`learning-engine`、`experience-ui`、`platform-ops`、`adaptive-feed`、`persona-continuity`、`textbook-import`、`topic-track`、`source-verification`、`web-grounding`、`content-reporting`、`account-auth`、`legal-policies`、`local-ai-setup`、`ai-providers`、`content-packs`、`long-term-memory`
+- 校验：`openspec validate --specs --strict` → **19 passed**
 - 架构决策记录在对应归档目录的 `design.md`
 
 规格与实现不一致时，以 OpenSpec 为准更新；本 README 是运行手册。
@@ -438,3 +439,28 @@ git status --short
 - 语言保存在 localStorage（shuaxue_lang），不跟随账号
 - 提示词预算：AI_PROMPT_BUDGET_TOKENS=6000、AI_MESSAGE_MAX_CHARS=4000，超长自动截断，保留 system + 最新轮次，避免上游 400 或卡死
 - 截断后可读：被裁内容以「…（这段内容过长，已截断）」标记
+
+---
+
+## 15. 长期记忆（事件 / 检索 / 巩固 / 遗忘）
+
+| 能力 | 实现 |
+|---|---|
+| 事件流 | `memory_events`：每次人格回复写一条（人格、帖子、主题、摘要、来源、权重、向量） |
+| 语义检索 | 128 维哈希向量 + 余弦 0.7 + 30 天半衰期 0.2 + 权重 0.1，回复前注入相关旧记忆 |
+| 巩固 | `user_models`：关键词启发式提取偏好与主题，生成「长期印象」摘要 |
+| 遗忘 | 权重按 0.98/天衰减；权重 <0.12 且 >120 天删除；最多保留 500 条 |
+| 权限 | `/memory` 页面与 `/api/memory` 接口只返回本人；可删除单条、全部忘掉、手动整理 |
+
+限制（不伪装）：
+
+- 哈希向量是**近似检索**，同义不同词可能不命中；后续可换真实 embedding，表结构不用改
+- 偏好标签是关键词启发式，可能误判；用户可以删除记忆或全部忘掉
+- 本地 SQLite 在应用层算余弦；部署 Postgres 后可加 pgvector 索引（`memory_events.embedding` 已存向量）
+
+```text
+GET    /api/memory              本人用户模型 + 事件列表
+DELETE /api/memory/{id}         删除单条
+POST   /api/memory/forget        全部忘掉
+POST   /api/memory/consolidate   立即整理（触发衰减）
+```

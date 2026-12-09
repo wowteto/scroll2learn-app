@@ -6,6 +6,7 @@ import {
   Home,
   KeyRound,
   Moon,
+  Brain,
   Package,
   Settings2,
   ShieldCheck,
@@ -39,6 +40,7 @@ const MORE = [
   { href: "/settings/personas", label: "AI 人格", en: "AI personas", icon: Settings2 },
   { href: "/setup", label: "导入 AI Key", en: "AI key", icon: KeyRound },
   { href: "/packs", label: "人格/知识包", en: "Packs", icon: Package },
+  { href: "/memory", label: "AI 记忆", en: "AI memory", icon: Brain },
   { href: "/admin", label: "管理后台", en: "Admin", icon: ShieldCheck },
 ];
 

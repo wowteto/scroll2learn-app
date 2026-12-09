@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.models import AIPersona, PersonaMemory, PersonaRelationship, Post, UserPreference
 from app.serializers import iso  # noqa: F401  (kept for type-parity imports)
 from app.services import ai
+from app.services import memory
 from app.services.prompts import get_prompt, render_template
 
 PERSONA_KEYS = ["beginner", "expert", "skeptic", "teacher", "practitioner"]
@@ -393,7 +394,7 @@ async def generate_replies(
             "user_comment": user_comment,
             "personas": "、".join(f"{p.key}={p.name}" for p in chosen),
             "tone": "轻松但严谨",
-            "persona_memory": memory_prompt(db, user_id, chosen),
+            "persona_memory": memory.context_text(db, user_id, user_comment) or memory_prompt(db, user_id, chosen),
             "persona_relationships": relationship_prompt(db, user_id, chosen),
         }
         system = render_template(prompt.body, variables) if prompt else "返回 JSON replies。"
@@ -408,6 +409,8 @@ async def generate_replies(
                 validated = _validate_provider_replies(parsed, chosen, user_comment)
                 if validated:
                     ai.log_result(db, result, user_id=user_id, prompt_key="comment_reply", prompt_version=prompt.version if prompt else "")
+                    memory.record_persona_turn(db, user_id, post, validated, source="ai_reply")
+                    memory.consolidate(db, user_id)
                     return validated, result
                 result.success = False
                 result.error = "provider output failed validation"
@@ -423,6 +426,8 @@ async def generate_replies(
         tokens_in=ai.estimate_tokens(user_comment),
     )
     ai.log_result(db, offline_result, user_id=user_id, prompt_key="comment_reply", prompt_version=prompt.version if prompt else "")
+    memory.record_persona_turn(db, user_id, post, offline, source="offline")
+    memory.consolidate(db, user_id)
     return offline, offline_result
 
 
