@@ -1,0 +1,86 @@
+{
+  "format": "shuaxue-pack",
+  "version": 1,
+  "kind": "topic",
+  "name": "概率入门：期望与波动",
+  "author": "刷学官方",
+  "license": "CC-BY-4.0",
+  "description": "把「概率」从公式拉到日常：期望、波动、大数定律。含 3 个节点和 2 张卡。",
+  "exported_at": "2026-12-09T00:00:00+00:00",
+  "data": {
+    "nodes": [
+      {
+        "slug": "prob-basics",
+        "name": "随机事件与概率",
+        "domain": "概率",
+        "summary": "概率是把「可能发生」量化成 0 到 1 之间的数。",
+        "difficulty": 2,
+        "quiz": {
+          "question": "掷一个均匀骰子，出现 6 的概率是多少？",
+          "options": ["1/6", "1/3", "1/2", "6"],
+          "answer": 0,
+          "explanation": "6 个等可能结果里只有 1 个是 6，所以是 1/6。"
+        }
+      },
+      {
+        "slug": "prob-expectation",
+        "name": "期望值",
+        "domain": "概率",
+        "summary": "期望是「长期重复后的平均值」，不是某一次的结果。",
+        "difficulty": 3,
+        "quiz": {}
+      },
+      {
+        "slug": "prob-variance",
+        "name": "波动与大数定律",
+        "domain": "概率",
+        "summary": "次数越多，平均值越接近期望，但单次结果依旧随机。",
+        "difficulty": 3,
+        "quiz": {}
+      }
+    ],
+    "edges": [
+      {"from": "prob-basics", "to": "prob-expectation", "relation": "prerequisite"},
+      {"from": "prob-expectation", "to": "prob-variance", "relation": "prerequisite"}
+    ],
+    "posts": [
+      {
+        "title": "抛硬币十次，为什么不一定正好五次正面？",
+        "summary": "「期望一半」说的是长期平均，不是十次里必然五五开。",
+        "body": "抛一枚均匀硬币，正面的概率是 1/2。但十次里出现 6 次或 4 次正面都很常见，这不是硬币坏了，而是随机本身的波动。次数越少，偏离平均值看起来越明显。",
+        "type": "HOOK",
+        "domain": "概率",
+        "topic": "概率",
+        "difficulty": 2,
+        "learn_goal": "分清「概率」和「这一次的结果」",
+        "core_points": ["单次结果不可预测", "期望描述长期平均", "次数少时波动更显眼"],
+        "prerequisites": [],
+        "discussion_question": "你生活里有哪些「看起来该平均，其实会波动」的事？",
+        "node_slugs": ["prob-basics", "prob-variance"],
+        "sources": [
+          {
+            "title": "Wikipedia: Law of large numbers",
+            "url": "https://en.wikipedia.org/wiki/Law_of_large_numbers",
+            "publisher": "Wikipedia",
+            "credibility": "reference"
+          }
+        ]
+      },
+      {
+        "title": "期望值不是「最可能发生的结果」",
+        "summary": "期望是一万次之后平均下来能拿到多少，而不是下一次会发生什么。",
+        "body": "一个抽奖有 1% 概率中 100 元，其余情况得 0 元。期望收益是 1 元。但绝大多数单次结果都是 0 元——期望值和「最常见的结果」是两件事。",
+        "type": "EXPLAIN",
+        "domain": "概率",
+        "topic": "概率",
+        "difficulty": 3,
+        "learn_goal": "理解期望为什么不能预测单次",
+        "core_points": ["期望 = 各结果 × 概率之和", "期望不保证单次结果", "次数越多越接近期望"],
+        "prerequisites": ["理解概率的基本含义"],
+        "discussion_question": "如果某个投资期望为正，是不是每次投都该赚？",
+        "node_slugs": ["prob-expectation"],
+        "sources": []
+      }
+    ]
+  }
+}

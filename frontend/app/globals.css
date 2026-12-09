@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-2: #f0efea;
+  --ink: #14151a;
+  --muted: #6b6f76;
+  --line: #e6e4dd;
+  --primary: #4f46e5;
+  --primary-soft: #eceafe;
+  --primary-ink: #ffffff;
+  --accent: #ff7a45;
+  --accent-soft: #fff0ea;
+  --success: #0f9d74;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --shadow-1: 0 1px 2px rgba(20, 21, 26, 0.06), 0 8px 24px rgba(20, 21, 26, 0.05);
+  --shadow-2: 0 2px 6px rgba(20, 21, 26, 0.08), 0 18px 48px rgba(20, 21, 26, 0.12);
+}
+
+.dark {
+  --bg: #0c0d12;
+  --surface: #15171f;
+  --surface-2: #1c1f29;
+  --ink: #f4f4f5;
+  --muted: #9ca0aa;
+  --line: #262a36;
+  --primary: #8b85ff;
+  --primary-soft: #23223a;
+  --primary-ink: #0c0d12;
+  --accent: #ff9a6b;
+  --accent-soft: #2a1b17;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.3), 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 100% -10%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 55%),
+    var(--bg);
+  color: var(--ink);
+  font-feature-settings: "ss01", "cv01";
+  min-height: 100dvh;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+button,
+a,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.masonry {
+  column-count: 2;
+  column-gap: 0.75rem;
+}
+.masonry > * {
+  break-inside: avoid;
+  margin-bottom: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .masonry {
+    column-gap: 1rem;
+  }
+  .masonry > * {
+    margin-bottom: 1rem;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+/* Cover art patterns, all generated locally (no external images). */
+.pattern-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 85%);
+}
+.pattern-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.55) 1.4px, transparent 1.6px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(circle at 70% 20%, black, transparent 75%);
+}
+.pattern-orbit {
+  background-image:
+    repeating-radial-gradient(circle at 78% 22%, rgba(255, 255, 255, 0.4) 0 1px, transparent 1px 26px);
+  transform: rotate(-8deg);
+}
+.pattern-waves {
+  background-image:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px 22px);
+}
+.pattern-organic {
+  background-image:
+    radial-gradient(60% 80% at 20% 80%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(50% 60% at 80% 20%, rgba(255, 255, 255, 0.3), transparent 65%);
+}
+.pattern-rings {
+  background-image:
+    repeating-radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.35) 0 2px, transparent 2px 34px);
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    color-mix(in srgb, var(--surface-2) 60%, var(--surface)) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.prose-study p {
+  margin-bottom: 1rem;
+  line-height: 1.8;
+}
+
+.hairline {
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
+  height: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

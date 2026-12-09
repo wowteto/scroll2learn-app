@@ -1,0 +1,69 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shuaxue
+      POSTGRES_USER: shuaxue
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shuaxue_dev_password}
+    volumes:
+      - shuaxue_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shuaxue -d shuaxue"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://shuaxue:${POSTGRES_PASSWORD:-shuaxue_dev_password}@db:5432/shuaxue
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me-admin}
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-45}
+      AI_DAILY_BUDGET_USD: ${AI_DAILY_BUDGET_USD:-2.0}
+      AI_TASK_MODELS: ${AI_TASK_MODELS:-}
+      AI_PRICES: ${AI_PRICES:-}
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_API_TOKEN: ${CF_API_TOKEN:-}
+      CF_MODEL: ${CF_MODEL:-@cf/meta/llama-3.1-8b-instruct}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      # 用户自带 Key 的落点；必须挂卷，否则重建容器会丢配置
+      LOCAL_CONFIG_PATH: /app/data/local_config.json
+    volumes:
+      - shuaxue_local_config:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  shuaxue_pgdata:
+  shuaxue_local_config:

@@ -1,0 +1,77 @@
+{
+  "format": "shuaxue-pack",
+  "version": 1,
+  "kind": "topic",
+  "name": "计算机基础：CPU 与内存",
+  "author": "刷学官方",
+  "license": "CC-BY-4.0",
+  "description": "为什么开十几个软件不崩：调度、缓存、内存层级。含 2 个节点和 2 张卡。",
+  "exported_at": "2026-12-09T00:00:00+00:00",
+  "data": {
+    "nodes": [
+      {
+        "slug": "cs-cpu-scheduling",
+        "name": "CPU 调度",
+        "domain": "计算机科学",
+        "summary": "CPU 用极短的时间片在多个任务之间快速切换，让人以为它们在同时运行。",
+        "difficulty": 2,
+        "quiz": {
+          "question": "单核 CPU 为什么能让音乐和浏览器同时工作？",
+          "options": ["它真的同时执行两条指令", "它在任务之间高速切换", "音乐不需要 CPU", "浏览器在 GPU 上运行"],
+          "answer": 1,
+          "explanation": "分时切换足够快，人耳和眼睛分辨不出来。"
+        }
+      },
+      {
+        "slug": "cs-memory-hierarchy",
+        "name": "内存层级",
+        "domain": "计算机科学",
+        "summary": "寄存器最快但最少，内存居中，硬盘最慢但最大；数据会被逐层缓存。",
+        "difficulty": 3,
+        "quiz": {}
+      }
+    ],
+    "edges": [
+      {"from": "cs-cpu-scheduling", "to": "cs-memory-hierarchy", "relation": "related"}
+    ],
+    "posts": [
+      {
+        "title": "为什么开着十几个软件，电脑也不会「同时」算不过来？",
+        "summary": "并不是真并行，而是切换得太快。",
+        "body": "单核 CPU 同一瞬间只能执行一条指令。操作系统把时间切成很小的片，轮流给每个任务用，切换快到人察觉不到。所以你看到的是「同时」，实际上是高速轮换。",
+        "type": "EXPLAIN",
+        "domain": "计算机科学",
+        "topic": "计算机科学",
+        "difficulty": 2,
+        "learn_goal": "理解分时与并行的区别",
+        "core_points": ["单核一次只能跑一条指令", "操作系统按时间片切换", "人感知的是结果不是过程"],
+        "prerequisites": [],
+        "discussion_question": "双核是不是就等于速度翻倍？为什么？",
+        "node_slugs": ["cs-cpu-scheduling"],
+        "sources": [
+          {
+            "title": "Wikipedia: CPU scheduling",
+            "url": "https://en.wikipedia.org/wiki/CPU_scheduling",
+            "publisher": "Wikipedia",
+            "credibility": "reference"
+          }
+        ]
+      },
+      {
+        "title": "为什么内存比硬盘快，却装不下你要的所有东西？",
+        "summary": "越快的存储越贵越小，所以数据被分层存放。",
+        "body": "寄存器最快，容量最小；内存比硬盘快很多，但容量小、断电会丢；硬盘慢但能长期保存。系统和 CPU 会把常用数据往上层搬，这就是为什么第一次打开软件慢、第二次快。",
+        "type": "EXPLAIN",
+        "domain": "计算机科学",
+        "topic": "计算机科学",
+        "difficulty": 3,
+        "learn_goal": "理解缓存为什么有效",
+        "core_points": ["速度与容量的取舍", "常用数据被缓存到更快层", "第一次慢、后续快"],
+        "prerequisites": ["知道内存与硬盘的区别"],
+        "discussion_question": "手机用久了变卡，和内存层级有什么关系？",
+        "node_slugs": ["cs-memory-hierarchy"],
+        "sources": []
+      }
+    ]
+  }
+}
