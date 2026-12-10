@@ -277,7 +277,7 @@ SMTP_TLS=true
 cd backend
 $env:PYTHONPATH='.'
 .\.venv\Scripts\python.exe -m pytest -q
-# 168 passed
+# 171 passed
 
 # 前端
 cd frontend
@@ -285,7 +285,7 @@ npm run typecheck
 npm run build
 ```
 
-- 168 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
+- 171 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
   AI 关系与互聊、测验、目标解析、解释评估、通知、管理权限、Prompt 版本、UTC 时间、失败降级、
   Provider 协议（OpenAI/Anthropic/Ollama 请求体与流式解析、错误分类、Key 脱敏）、本机配置、
   SSRF、CSRF、包格式/幂等/私有不导出、RLS 静态检查
@@ -464,3 +464,33 @@ DELETE /api/memory/{id}         删除单条
 POST   /api/memory/forget        全部忘掉
 POST   /api/memory/consolidate   立即整理（触发衰减）
 ```
+
+### 检索质量：哈希 vs 真实 embedding
+
+脚本 `backend/scripts/embedding_benchmark.py` 用 10 组「同义不同词」的记忆做 hit@1 / hit@3 测试，
+不碰应用数据库（临时库）。
+
+| 模式 | hit@1 | hit@3 | 样本 |
+|---|---|---|---|
+| `hash128`（默认，未配 embedding） | **0.10** | **0.10** | 10 |
+| 真实 embedding（需配置后重跑） | 待测 | 待测 | 10 |
+
+哈希基线只有 0.10，说明**只靠字符哈希几乎检索不到同义表达**——这正是为什么必须配真实 embedding。
+配置后重跑同一脚本即可得到对比：
+
+```powershell
+cd backend
+$env:AI_EMBEDDING_MODEL='nomic-embed-text'   # Ollama；或 text-embedding-3-small（OpenAI）
+.\.venv\Scripts\python.exe scripts\embedding_benchmark.py
+```
+
+### 把旧记忆换成新向量
+
+```powershell
+cd backend
+.\\.venv\\Scripts\\python.exe scripts\\backfill_embeddings.py --dry-run   # 先看会改多少
+.\\.venv\\Scripts\\python.exe scripts\\backfill_embeddings.py             # 真正重算
+```
+
+- 幂等：已经是当前向量的事件不会被重复改写
+- 离线也能跑：没有模型时保持哈希，不会报错
