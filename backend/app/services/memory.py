@@ -80,12 +80,14 @@ def remote_embed(text: str) -> tuple[list[float], str]:
     if not model:
         return [], ""
     provider = registry.active()
-    if provider.offline:
-        return [], ""
+    offline = provider.offline
+    local_kind = "ollama" if (offline or provider.kind == "ollama") else provider.kind
+    ollama_base = (settings.ai_embedding_base_url or "http://127.0.0.1:11434").rstrip("/")
     try:
-        with httpx.Client(timeout=min(provider.timeout, 15.0), transport=provider.transport) as client:
-            if provider.kind == "ollama":
-                base = provider.base_url[:-4] if provider.base_url.endswith("/api") else provider.base_url
+        timeout = min(getattr(provider, "timeout", 15.0), 15.0)
+        with httpx.Client(timeout=timeout, transport=getattr(provider, "transport", None)) as client:
+            if offline or provider.kind == "ollama":
+                base = ollama_base[:-4] if ollama_base.endswith("/api") else ollama_base
                 response = client.post(
                     f"{base}/api/embeddings",
                     headers={"Content-Type": "application/json"},
@@ -111,7 +113,7 @@ def remote_embed(text: str) -> tuple[list[float], str]:
     normalized = _normalize([float(value) for value in vector]) if vector else []
     if not normalized:
         return [], ""
-    return normalized, f"{provider.kind}:{model}"[:32]
+    return normalized, f"{local_kind}:{model}"[:32]
 
 
 def embed_text(text: str) -> list[float]:

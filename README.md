@@ -277,7 +277,7 @@ SMTP_TLS=true
 cd backend
 $env:PYTHONPATH='.'
 .\.venv\Scripts\python.exe -m pytest -q
-# 171 passed
+# 174 passed
 
 # 前端
 cd frontend
@@ -285,7 +285,7 @@ npm run typecheck
 npm run build
 ```
 
-- 171 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
+- 174 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
   AI 关系与互聊、测验、目标解析、解释评估、通知、管理权限、Prompt 版本、UTC 时间、失败降级、
   Provider 协议（OpenAI/Anthropic/Ollama 请求体与流式解析、错误分类、Key 脱敏）、本机配置、
   SSRF、CSRF、包格式/幂等/私有不导出、RLS 静态检查
@@ -494,3 +494,24 @@ cd backend
 
 - 幂等：已经是当前向量的事件不会被重复改写
 - 离线也能跑：没有模型时保持哈希，不会报错
+
+### 本地 Ollama embedding（不需要聊天 Provider）
+
+```powershell
+# 1) 下载便携版 Ollama（无需管理员）
+#    https://github.com/ollama/ollama/releases  -> ollama-windows-amd64.zip
+# 2) 后台运行
+.\tools\ollama\ollama.exe serve
+# 3) 拉一个小的 embedding 模型（约 274MB，CPU 可跑）
+.\tools\ollama\ollama.exe pull nomic-embed-text
+```
+
+```env
+AI_EMBEDDING_MODEL=nomic-embed-text
+AI_EMBEDDING_BASE_URL=            # 留空 = http://127.0.0.1:11434
+```
+
+- 只要配了 `AI_EMBEDDING_MODEL`，**不需要**在 `/setup` 里配置聊天 Provider，embedding 会直接走本地 Ollama。
+- 拉取失败常见原因：本机代理把模型 CDN 域名解析成 `198.18.x` 假 IP，Ollama 判定「非公网地址」拒绝下载。
+  这时需要关掉/放行该域名，或换一台不带代理的网络再 `ollama pull`。
+- 拉取成功后再跑 `scripts/embedding_benchmark.py`，就能得到真实模型的 hit@1 / hit@3 对比。
