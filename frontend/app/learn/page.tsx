@@ -24,6 +24,15 @@ export default function LearnPage() {
   const [loading, setLoading] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [nextStep, setNextStep] = useState<null | {
+    done: boolean;
+    node: { name: string; domain: string } | null;
+    reason: string;
+    path: Array<{ name: string; status: string; score: number }>;
+    post: { id: string; title: string } | null;
+    mastered: number;
+    total: number;
+  }>(null);
   const [materials, setMaterials] = useState<MaterialSummary[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
@@ -174,8 +183,76 @@ export default function LearnPage() {
 
   const due = dashboard?.due_reviews || [];
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!request) return undefined;
+    request<{
+      done: boolean;
+      node: { name: string; domain: string } | null;
+      reason: string;
+      path: Array<{ name: string; status: string; score: number }>;
+      post: { id: string; title: string } | null;
+      mastered: number;
+      total: number;
+    }>("/learning/next-step")
+      .then((data) => {
+        if (!cancelled) setNextStep(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [request]);
+
   return (
     <div className="mx-auto max-w-3xl">
+      {nextStep ? (
+        <div className="mb-4 rounded-card border border-primary/20 bg-primary-soft/40 p-4 shadow-soft">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-primary">下一步</span>
+            <span className="text-[10px] text-muted">
+              掌握度 {nextStep.mastered}/{nextStep.total}
+            </span>
+          </div>
+          {nextStep.node ? (
+            <>
+              <p className="mt-1 text-base font-semibold">{nextStep.node.name}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{nextStep.reason}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {nextStep.post ? (
+                  <Button asChild size="sm">
+                    <Link href={`/post/${nextStep.post.id}`}>先读这张卡</Link>
+                  </Button>
+                ) : null}
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/learn">做这一关的小测</Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">{nextStep.reason}</p>
+          )}
+          {nextStep.path?.length ? (
+            <div className="mt-3 flex flex-wrap gap-1">
+              {nextStep.path.map((item) => (
+                <span
+                  key={item.name}
+                  className={`rounded-full px-2 py-0.5 text-[10px] ${
+                    item.status === "mastered"
+                      ? "bg-success/15 text-success"
+                      : item.status === "current"
+                        ? "bg-primary/15 text-primary"
+                        : "bg-surface-2 text-muted"
+                  }`}
+                >
+                  {item.status === "mastered" ? "✓ " : ""}
+                  {item.name}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <header>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Learn</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">给自己定一个学习目标</h1>

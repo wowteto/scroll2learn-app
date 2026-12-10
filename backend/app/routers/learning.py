@@ -24,7 +24,7 @@ from app.models import (
     UserProfile,
 )
 from app.serializers import mastery_item, post_card
-from app.services import ai, learning, recommender
+from app.services import ai, learning, recommender, progress
 from app.timeutils import iso_utc
 
 router = APIRouter(prefix="/learning", tags=["learning"])
@@ -132,6 +132,17 @@ def record_learning_event(
     event = learning.record_event(db, user, profile, payload.type, post=post, node=node, payload=payload.payload)
     db.commit()
     return {"ok": True, "event_id": event.id, "evidence": "interest" if payload.type in {"view", "like"} else "participation"}
+
+
+@router.get("/next-step")
+def next_step(
+    domain: str | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    result = progress.next_step(db, user, domain=domain)
+    db.commit()
+    return result
 
 
 @router.get("/dashboard")
