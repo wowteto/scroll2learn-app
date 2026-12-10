@@ -24,9 +24,10 @@ export default function LearnPage() {
   const [loading, setLoading] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [graph, setGraph] = useState<null | { nodes: Array<{ id: string; slug: string; name: string; domain: string; score: number; post_id: string | null }>; edges: Array<{ from: string; to: string; relation: string }> }>(null);
   const [nextStep, setNextStep] = useState<null | {
     done: boolean;
-    node: { name: string; domain: string } | null;
+    node: { slug: string; name: string; domain: string } | null;
     reason: string;
     path: Array<{ name: string; status: string; score: number }>;
     post: { id: string; title: string } | null;
@@ -188,7 +189,7 @@ export default function LearnPage() {
     if (!request) return undefined;
     request<{
       done: boolean;
-      node: { name: string; domain: string } | null;
+      node: { slug: string; name: string; domain: string } | null;
       reason: string;
       path: Array<{ name: string; status: string; score: number }>;
       post: { id: string; title: string } | null;
@@ -203,6 +204,27 @@ export default function LearnPage() {
       cancelled = true;
     };
   }, [request]);
+
+  useEffect(() => {
+    let cancelled = false;
+    request<{ nodes: Array<{ id: string; slug: string; name: string; domain: string; score: number; post_id: string | null }>; edges: Array<{ from: string; to: string; relation: string }> }>("/learning/graph")
+      .then((data) => { if (!cancelled) setGraph(data); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [request]);
+
+  async function skipCurrent() {
+    if (!nextStep?.node || !graph) return;
+    const target = graph.nodes.find((node) => node.slug === nextStep.node?.slug);
+    if (!target) return;
+    try {
+      await request("/learning/skip", { method: "POST", body: JSON.stringify({ node_id: target.id }) });
+      const fresh = await request<typeof nextStep>("/learning/next-step");
+      setNextStep(fresh);
+    } catch {
+      // 跳过失败不阻塞
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -233,23 +255,19 @@ export default function LearnPage() {
             <p className="mt-1 text-sm text-muted">{nextStep.reason}</p>
           )}
           {nextStep.path?.length ? (
-            <div className="mt-3 flex flex-wrap gap-1">
+            <div className="mt-2 flex flex-wrap gap-1">
               {nextStep.path.map((item) => (
-                <span
-                  key={item.name}
-                  className={`rounded-full px-2 py-0.5 text-[10px] ${
-                    item.status === "mastered"
-                      ? "bg-success/15 text-success"
-                      : item.status === "current"
-                        ? "bg-primary/15 text-primary"
-                        : "bg-surface-2 text-muted"
-                  }`}
-                >
-                  {item.status === "mastered" ? "✓ " : ""}
+                <span key={item.name} className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
+                  {item.status === "mastered" ? "✓ " : item.status === "current" ? "▶ " : ""}
                   {item.name}
                 </span>
               ))}
             </div>
+          ) : null}
+          {nextStep.node ? (
+            <button type="button" onClick={() => void skipCurrent()} className="mt-2 text-[11px] text-muted underline-offset-2 hover:underline">
+              这次先跳过（14 天内不再推）
+            </button>
           ) : null}
         </div>
       ) : null}
@@ -260,6 +278,47 @@ export default function LearnPage() {
           说一句人话就行。系统会拆成知识点、补前置、按你的进度推荐下一篇。
         </p>
       </header>
+
+      {graph ? (
+        <div className="mt-4 rounded-card border border-line bg-surface p-4 shadow-soft">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">学习路线</p>
+            <span className="text-[10px] text-muted">绿色=已掌握 · 黄色=在学 · 灰色=未开始</span>
+          </div>
+          {Array.from(new Set(graph.nodes.map((node) => node.domain))).map((domain) => (
+            <div key={domain} className="mt-3">
+              <p className="text-[11px] font-semibold text-muted">{domain}</p>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {graph.nodes
+                  .filter((node) => node.domain === domain)
+                  .sort((a, b) => b.score - a.score)
+                  .map((node) => {
+                    const cls =
+                      node.score >= 70
+                        ? "bg-success/15 text-success"
+                        : node.score > 0
+                          ? "bg-warning/15 text-warning"
+                          : "bg-surface-2 text-muted";
+                    return node.post_id ? (
+                      <Link
+                        key={node.id}
+                        href={`/post/${node.post_id}`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] ${cls}`}
+                      >
+                        {node.score >= 70 ? "✓ " : ""}
+                        {node.name}
+                      </Link>
+                    ) : (
+                      <span key={node.id} className={`rounded-full px-2 py-0.5 text-[10px] ${cls}`}>
+                        {node.name}
+                      </span>
+                    );
+                  })}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-5 rounded-card border border-line bg-surface p-4 shadow-soft sm:p-5">
         <div className="flex items-center gap-2 text-sm font-semibold">

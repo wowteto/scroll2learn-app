@@ -146,6 +146,61 @@ def next_step(
     return result
 
 
+def _node_post_id(db: Session, node_id: str) -> str | None:
+    from app.models import Post, PostKnowledge
+
+    post_id = db.scalar(
+        select(Post.id)
+        .join(PostKnowledge, PostKnowledge.post_id == Post.id)
+        .where(PostKnowledge.node_id == node_id, Post.status == "published", Post.visibility == "public")
+        .order_by(Post.quality_score.desc())
+        .limit(1)
+    )
+    if post_id:
+        return post_id
+    node = db.get(KnowledgeNode, node_id)
+    if node is None:
+        return None
+    return db.scalar(
+        select(Post.id)
+        .where(
+            Post.status == "published",
+            Post.visibility == "public",
+            Post.domain == node.domain,
+        )
+        .order_by(Post.quality_score.desc(), Post.published_at.desc())
+        .limit(1)
+    )
+
+
+class SkipIn(BaseModel):
+    node_id: str
+    days: int = 14
+
+
+@router.post("/skip")
+def skip_node(
+    payload: SkipIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    from datetime import timedelta
+
+    from app.models import LearningEvent, new_id
+
+    db.add(
+        LearningEvent(
+            id=new_id(),
+            user_id=user.id,
+            node_id=payload.node_id,
+            type="skip_node",
+            payload={"days": max(1, min(90, payload.days))},
+        )
+    )
+    db.commit()
+    return {"ok": True, "node_id": payload.node_id, "days": payload.days}
+
+
 @router.get("/dashboard")
 def dashboard(
     user: User = Depends(get_current_user),
@@ -371,6 +426,7 @@ def graph(user: User = Depends(get_current_user), db: Session = Depends(get_db))
                 "name": node.name,
                 "domain": node.domain,
                 "score": rows[node.id].score if node.id in rows else 0,
+                "post_id": _node_post_id(db, node.id),
             }
             for node in nodes
         ],

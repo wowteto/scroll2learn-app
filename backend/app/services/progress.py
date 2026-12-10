@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import KnowledgeEdge, KnowledgeNode, Post, PostKnowledge, User, UserMastery
+from app.models import KnowledgeEdge, KnowledgeNode, LearningEvent, Post, PostKnowledge, User, UserMastery
 
 MASTERED = 70
 
@@ -40,6 +40,7 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
         nodes = [node for node in nodes if node.domain == domain] or nodes
     mastery = _mastery_map(db, user.id)
     prereqs = _prereqs(db)
+    skipped = _recently_skipped(db, user.id)
 
     def score(node: KnowledgeNode) -> int:
         row = mastery.get(node.id)
@@ -51,7 +52,7 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
         unmet = [pid for pid in prereqs.get(node.id, set()) if score_by_id(pid, mastery) < 60]
         if unmet:
             blocked.append(node)
-        elif score(node) < MASTERED:
+        elif score(node) < MASTERED and node.id not in skipped:
             ready.append(node)
 
     ordered = sorted(ready, key=lambda node: (score(node), node.difficulty, node.slug))
@@ -102,6 +103,21 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
         "mastered": len(mastered_nodes),
         "total": len(nodes),
     }
+
+
+def _recently_skipped(db: Session, user_id: str) -> set[str]:
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import select as _select
+
+    cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+    rows = db.scalars(
+        _select(LearningEvent).where(
+            LearningEvent.user_id == user_id,
+            LearningEvent.type == "skip_node",
+            LearningEvent.created_at >= cutoff,
+        )
+    ).all()
+    return {row.node_id for row in rows if row.node_id}
 
 
 def score_by_id(node_id: str, mastery: dict[str, UserMastery]) -> int:
