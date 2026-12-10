@@ -74,13 +74,15 @@ def _normalize(vector: list[float]) -> list[float]:
     return [round(float(v) / norm, 5) for v in vector]
 
 
-def remote_embed(text: str) -> tuple[list[float], str]:
+def remote_embed(text: str, *, as_query: bool = False) -> tuple[list[float], str]:
     """Ask the active provider for a real embedding; empty result means unavailable."""
     model = (settings.ai_embedding_model or "").strip()
     if not model:
         return [], ""
     provider = registry.active()
     offline = provider.offline
+    if (offline or provider.kind == "ollama") and "nomic" in model.lower():
+        text = ("search_query: " if as_query else "search_document: ") + text
     local_kind = "ollama" if (offline or provider.kind == "ollama") else provider.kind
     ollama_base = (settings.ai_embedding_base_url or "http://127.0.0.1:11434").rstrip("/")
     try:
@@ -122,8 +124,8 @@ def embed_text(text: str) -> list[float]:
     return vector
 
 
-def embed_with_model(text: str) -> tuple[list[float], str]:
-    vector, model = remote_embed(text)
+def embed_with_model(text: str, *, as_query: bool = False) -> tuple[list[float], str]:
+    vector, model = remote_embed(text, as_query=as_query)
     if vector:
         return vector, model
     return hash_embed(text), "hash128"
@@ -221,7 +223,7 @@ def retrieve(
     )
     if not rows:
         return []
-    probe, _ = embed_with_model(query)
+    probe, _ = embed_with_model(query, as_query=True)
     now = now_utc()
     scored = []
     for row in rows:
