@@ -475,6 +475,7 @@ class QuizAttempt(Base, TimestampMixin):
     answers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    level: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
 
 class MemoryEvent(Base, TimestampMixin):

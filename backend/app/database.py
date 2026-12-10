@@ -101,3 +101,6 @@ def ensure_sqlite_columns() -> None:
         if user_columns and "email_code_purpose" not in user_columns:
             conn.exec_driver_sql("ALTER TABLE users ADD COLUMN email_code_purpose VARCHAR(16) NOT NULL DEFAULT ''")
         conn.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email ON users(email)")
+        attempt_columns = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(quiz_attempts)").fetchall()}
+        if attempt_columns and "level" not in attempt_columns:
+            conn.exec_driver_sql("ALTER TABLE quiz_attempts ADD COLUMN level INTEGER NOT NULL DEFAULT 1")

@@ -103,6 +103,20 @@ def _review_interval(streak: int) -> int:
     return REVIEW_INTERVALS[index]
 
 
+def quiz_tiers(node: KnowledgeNode) -> list[dict]:
+    """Return 1..3 difficulty tiers; legacy flat quiz becomes level 1."""
+    quiz = node.quiz or {}
+    tiers = quiz.get("tiers")
+    if isinstance(tiers, list) and tiers:
+        out = []
+        for index, tier in enumerate(tiers, start=1):
+            if isinstance(tier, dict) and tier.get("question"):
+                out.append({**tier, "level": index})
+        if out:
+            return out
+    return [{**quiz, "level": 1}] if quiz.get("question") else []
+
+
 def grade_quiz(
     db: Session,
     user: User,
@@ -110,8 +124,14 @@ def grade_quiz(
     node: KnowledgeNode,
     answers: list,
     post_id: str | None,
+    level: int = 1,
 ) -> dict:
-    quiz = node.quiz or {}
+    tiers = quiz_tiers(node)
+    if not tiers:
+        raise ValueError("这个知识点还没有测验")
+    tier = tiers[max(0, min(len(tiers) - 1, level - 1))]
+    quiz = tier
+    level = int(tier.get("level", 1))
     correct_index = int(quiz.get("answer", -1))
     correct = bool(answers) and int(answers[0]) == correct_index
     mastery = get_or_create_mastery(db, user.id, node.id)
@@ -121,7 +141,8 @@ def grade_quiz(
     if correct:
         mastery.correct += 1
         mastery.streak += 1
-        mastery.score = min(100, mastery.score + 8)
+        gain = {1: 8, 2: 10, 3: 12}.get(level, 8)
+        mastery.score = min(100, mastery.score + gain)
         promote_evidence(mastery, "mastery" if mastery.score >= 80 and mastery.streak >= 2 else "understanding")
         days = _review_interval(mastery.streak)
         mastery.next_review_at = now_utc() + timedelta(days=days)
@@ -138,6 +159,7 @@ def grade_quiz(
         answers=[str(item) for item in answers],
         score=100 if correct else 0,
         passed=correct,
+        level=level,
     )
     db.add(attempt)
     record_event(
@@ -163,7 +185,10 @@ def grade_quiz(
             "streak": mastery.streak,
             "next_review_at": iso_utc(mastery.next_review_at),
         },
-        "message": "答对了，掌握度 +8。" if correct else "没关系，先把解析看完，明天会更早复习。",
+        "level": level,
+        "tier_count": len(tiers),
+        "next_level": level + 1 if level < len(tiers) else None,
+        "message": f"答对了，掌握度 +{gain if correct else 0}。" if correct else "没关系，先把解析看完，明天会更早复习。",
     }
 
 

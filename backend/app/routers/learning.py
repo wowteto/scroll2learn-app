@@ -60,6 +60,7 @@ class QuizIn(BaseModel):
     node_id: str
     answers: list[int]
     post_id: str | None = None
+    level: int = Field(default=1, ge=1, le=3)
 
 
 class ReviewIn(BaseModel):
@@ -316,7 +317,7 @@ def submit_quiz(
         raise HTTPException(status_code=400, detail="这个知识点还没有测验")
     if not payload.answers:
         raise HTTPException(status_code=400, detail="请选择一个答案")
-    result = learning.grade_quiz(db, user, profile, node, payload.answers, payload.post_id)
+    result = learning.grade_quiz(db, user, profile, node, payload.answers, payload.post_id, level=payload.level)
     db.commit()
     return result
 
