@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 45.0
     ai_max_retries: int = 1
     ai_reasoning_effort: str = "low"
+    # 真实 embedding 模型（留空 = 用本地哈希向量）；Ollama 例如 nomic-embed-text
+    ai_embedding_model: str = ""
     # 单次请求的提示词预算（估算 token）：超了就截断，避免上游 400 / 卡死
     ai_prompt_budget_tokens: int = 6000
     ai_message_max_chars: int = 4000

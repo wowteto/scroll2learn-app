@@ -277,7 +277,7 @@ SMTP_TLS=true
 cd backend
 $env:PYTHONPATH='.'
 .\.venv\Scripts\python.exe -m pytest -q
-# 162 passed
+# 168 passed
 
 # 前端
 cd frontend
@@ -285,7 +285,7 @@ npm run typecheck
 npm run build
 ```
 
-- 162 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
+- 168 个后端测试：账户/验证码/重置、认证 401、跨用户隔离、Feed 分页与去重、评论树、@人格、长期记忆、
   AI 关系与互聊、测验、目标解析、解释评估、通知、管理权限、Prompt 版本、UTC 时间、失败降级、
   Provider 协议（OpenAI/Anthropic/Ollama 请求体与流式解析、错误分类、Key 脱敏）、本机配置、
   SSRF、CSRF、包格式/幂等/私有不导出、RLS 静态检查
@@ -447,14 +447,14 @@ git status --short
 | 能力 | 实现 |
 |---|---|
 | 事件流 | `memory_events`：每次人格回复写一条（人格、帖子、主题、摘要、来源、权重、向量） |
-| 语义检索 | 128 维哈希向量 + 余弦 0.7 + 30 天半衰期 0.2 + 权重 0.1，回复前注入相关旧记忆 |
+| 语义检索 | 配置 `AI_EMBEDDING_MODEL` 时用真实 embedding（Ollama `/api/embeddings` 或 OpenAI 兼容 `/embeddings`）；否则退回 128 维哈希向量。余弦 0.7 + 30 天半衰期 0.2 + 权重 0.1 |
 | 巩固 | `user_models`：关键词启发式提取偏好与主题，生成「长期印象」摘要 |
 | 遗忘 | 权重按 0.98/天衰减；权重 <0.12 且 >120 天删除；最多保留 500 条 |
 | 权限 | `/memory` 页面与 `/api/memory` 接口只返回本人；可删除单条、全部忘掉、手动整理 |
 
 限制（不伪装）：
 
-- 哈希向量是**近似检索**，同义不同词可能不命中；后续可换真实 embedding，表结构不用改
+- 未配置 embedding 模型时用哈希向量（近似检索，同义不同词可能不命中）；配置后自动切换，失败自动回退，表结构不变
 - 偏好标签是关键词启发式，可能误判；用户可以删除记忆或全部忘掉
 - 本地 SQLite 在应用层算余弦；部署 Postgres 后可加 pgvector 索引（`memory_events.embedding` 已存向量）
 

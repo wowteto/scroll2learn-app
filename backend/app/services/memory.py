@@ -15,10 +15,16 @@ import hashlib
 import math
 from datetime import datetime, timedelta, timezone
 
+import httpx
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import MemoryEvent, PersonaMemory, Post, UserModel
+from app.providers import registry
+
+settings = get_settings()
 
 EMBED_DIM = 128
 TRAIT_KEYWORDS = {
@@ -43,7 +49,7 @@ def _stable(text: str) -> str:
     return hashlib.blake2b(text.encode("utf-8"), digest_size=16).hexdigest()
 
 
-def embed_text(text: str) -> list[float]:
+def hash_embed(text: str) -> list[float]:
     """Deterministic 128-dim hashed embedding (works offline, no API cost)."""
     vector = [0.0] * EMBED_DIM
     cleaned = " ".join((text or "").lower().split())
@@ -59,6 +65,66 @@ def embed_text(text: str) -> list[float]:
     if norm == 0:
         return vector
     return [round(value / norm, 5) for value in vector]
+
+
+def _normalize(vector: list[float]) -> list[float]:
+    norm = math.sqrt(sum(float(v) * float(v) for v in vector))
+    if norm == 0:
+        return []
+    return [round(float(v) / norm, 5) for v in vector]
+
+
+def remote_embed(text: str) -> tuple[list[float], str]:
+    """Ask the active provider for a real embedding; empty result means unavailable."""
+    model = (settings.ai_embedding_model or "").strip()
+    if not model:
+        return [], ""
+    provider = registry.active()
+    if provider.offline:
+        return [], ""
+    try:
+        with httpx.Client(timeout=min(provider.timeout, 15.0), transport=provider.transport) as client:
+            if provider.kind == "ollama":
+                base = provider.base_url[:-4] if provider.base_url.endswith("/api") else provider.base_url
+                response = client.post(
+                    f"{base}/api/embeddings",
+                    headers={"Content-Type": "application/json"},
+                    json={"model": model, "prompt": text},
+                )
+                if response.status_code >= 400:
+                    return [], ""
+                vector = (response.json() or {}).get("embedding") or []
+            elif provider.kind == "openai":
+                response = client.post(
+                    f"{provider.base_url}/embeddings",
+                    headers={"Authorization": f"Bearer {provider.api_key}", "Content-Type": "application/json"},
+                    json={"model": model, "input": text},
+                )
+                if response.status_code >= 400:
+                    return [], ""
+                data = (response.json() or {}).get("data") or [{}]
+                vector = (data[0] or {}).get("embedding") or []
+            else:
+                return [], ""
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return [], ""
+    normalized = _normalize([float(value) for value in vector]) if vector else []
+    if not normalized:
+        return [], ""
+    return normalized, f"{provider.kind}:{model}"[:32]
+
+
+def embed_text(text: str) -> list[float]:
+    """Backward-compatible helper: real embedding when configured, else hash."""
+    vector, _ = embed_with_model(text)
+    return vector
+
+
+def embed_with_model(text: str) -> tuple[list[float], str]:
+    vector, model = remote_embed(text)
+    if vector:
+        return vector, model
+    return hash_embed(text), "hash128"
 
 
 def cosine(a: list[float], b: list[float]) -> float:
@@ -91,6 +157,7 @@ def record_event(
     weight: float = 1.0,
 ) -> MemoryEvent:
     text = " ".join((summary or "").split())[:1200]
+    vector, embed_model = embed_with_model(text)
     event = MemoryEvent(
         user_id=user_id,
         persona_id=persona_id,
@@ -99,8 +166,8 @@ def record_event(
         summary=text,
         detail=detail or {},
         weight=max(0.05, min(1.0, float(weight))),
-        embedding=embed_text(text),
-        embedding_model="hash128",
+        embedding=vector,
+        embedding_model=embed_model,
         source=source[:16],
     )
     db.add(event)
@@ -152,7 +219,7 @@ def retrieve(
     )
     if not rows:
         return []
-    probe = embed_text(query)
+    probe, _ = embed_with_model(query)
     now = now_utc()
     scored = []
     for row in rows:
