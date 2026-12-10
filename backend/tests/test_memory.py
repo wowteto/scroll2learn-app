@@ -8,6 +8,15 @@ from app.models import MemoryEvent, UserModel
 from app.services import memory
 
 
+@pytest.fixture(autouse=True)
+def _force_hash_mode(monkeypatch):
+    """Memory tests must not depend on a local embedding model being configured."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "ai_embedding_model", "")
+    monkeypatch.setattr(get_settings(), "ai_embedding_base_url", "")
+
+
 def _add_event(db, user_id, summary, kind="chat", days=0, weight=1.0):
     event = memory.record_event(db, user_id, kind, summary, weight=weight, detail={"topic": "概率"})
     event.created_at = datetime.now(timezone.utc) - timedelta(days=days)

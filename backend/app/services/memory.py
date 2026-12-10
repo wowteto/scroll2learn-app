@@ -138,6 +138,20 @@ def cosine(a: list[float], b: list[float]) -> float:
     return max(-1.0, min(1.0, dot))
 
 
+def _grams(text: str) -> set[str]:
+    cleaned = " ".join((text or "").lower().split())
+    return {cleaned[i : i + 2] for i in range(max(1, len(cleaned) - 1))}
+
+
+def lexical_overlap(query: str, text: str) -> float:
+    """How much of the query's character bigrams appear in the memory (0..1)."""
+    a = _grams(query)
+    if not a:
+        return 0.0
+    b = _grams(text)
+    return len(a & b) / len(a)
+
+
 def recency_score(created_at: datetime | None, now: datetime | None = None) -> float:
     if created_at is None:
         return 0.0
@@ -230,9 +244,10 @@ def retrieve(
         if persona_id and row.persona_id != persona_id:
             continue
         score = (
-            0.7 * cosine(probe, list(row.embedding or []))
-            + 0.2 * recency_score(row.created_at, now)
-            + 0.1 * float(row.weight or 0.0)
+            0.45 * cosine(probe, list(row.embedding or []))
+            + 0.35 * lexical_overlap(query, row.summary)
+            + 0.12 * recency_score(row.created_at, now)
+            + 0.08 * float(row.weight or 0.0)
         )
         scored.append((score, row))
     scored.sort(key=lambda item: (-item[0], item[1].id))
