@@ -103,6 +103,21 @@ def _review_interval(streak: int) -> int:
     return REVIEW_INTERVALS[index]
 
 
+def _consecutive_failures(db: Session, user_id: str, node_id: str, limit: int = 5) -> int:
+    rows = db.scalars(
+        select(QuizAttempt)
+        .where(QuizAttempt.user_id == user_id, QuizAttempt.node_id == node_id)
+        .order_by(QuizAttempt.created_at.desc())
+        .limit(limit)
+    ).all()
+    count = 0
+    for row in rows:
+        if row.passed:
+            break
+        count += 1
+    return count
+
+
 def quiz_tiers(node: KnowledgeNode) -> list[dict]:
     """Return 1..3 difficulty tiers; legacy flat quiz becomes level 1."""
     quiz = node.quiz or {}
@@ -152,6 +167,41 @@ def grade_quiz(
         promote_evidence(mastery, "understanding")
         mastery.next_review_at = now_utc() + timedelta(days=1)
 
+    chosen_text = ""
+    options = quiz.get("options") or []
+    if answers and 0 <= int(answers[0]) < len(options):
+        chosen_text = str(options[int(answers[0])])
+    correct_text = str(options[correct_index]) if 0 <= correct_index < len(options) else ""
+
+    consecutive = _consecutive_failures(db, user.id, node.id) + (0 if correct else 1)
+    wrong_reason = ""
+    retry_hint = ""
+    support = None
+    if not correct:
+        wrong_reason = (
+            f"你选了「{chosen_text}」，但题目问的是「{str(quiz.get('question', ''))[:40]}」；"
+            f"正确选项是「{correct_text}」。"
+        )
+        retry_hint = (
+            "换一种讲法：先用一个生活例子解释正确选项，再找出你选的选项在什么情况下才对。"
+            if level == 1
+            else "换一种讲法：先找能推翻你选项的反例，再说说正确选项成立的条件。"
+        )
+        if consecutive >= 2:
+            from app.models import KnowledgeEdge
+
+            edge = db.scalar(
+                select(KnowledgeEdge)
+                .where(KnowledgeEdge.to_node_id == node.id, KnowledgeEdge.relation == "prerequisite")
+            )
+            from app.models import KnowledgeNode as _KN
+
+            parent = db.get(_KN, edge.from_node_id) if edge else None
+            support = {
+                "node": {"slug": parent.slug, "name": parent.name} if parent else None,
+                "reason": "连续答错，先回到前置知识更稳。" if parent else "连续答错，先降到更简单的一档。",
+            }
+
     attempt = QuizAttempt(
         user_id=user.id,
         node_id=node.id,
@@ -168,7 +218,7 @@ def grade_quiz(
         profile,
         "quiz",
         node=node,
-        payload={"correct": correct, "answers": answers, "score": mastery.score},
+        payload={"correct": correct, "answers": answers, "score": mastery.score, "level": level},
     )
     db.flush()
 
@@ -187,6 +237,11 @@ def grade_quiz(
         },
         "level": level,
         "tier_count": len(tiers),
+        "wrong_reason": wrong_reason,
+        "retry_hint": retry_hint,
+        "consecutive_wrong": consecutive,
+        "easier_level": max(1, level - 1),
+        "support": support,
         "next_level": level + 1 if level < len(tiers) else None,
         "message": f"答对了，掌握度 +{gain if correct else 0}。" if correct else "没关系，先把解析看完，明天会更早复习。",
     }

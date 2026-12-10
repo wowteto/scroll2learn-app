@@ -294,6 +294,14 @@ export interface QuizResponse {
   correct: boolean;
   answer_index: number;
   explanation: string;
+  level?: number;
+  tier_count?: number;
+  next_level?: number | null;
+  wrong_reason?: string;
+  retry_hint?: string;
+  consecutive_wrong?: number;
+  easier_level?: number;
+  support?: { node: { slug: string; name: string } | null; reason: string } | null;
   mastery: {
     node_id: string;
     slug: string;

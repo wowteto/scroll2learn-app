@@ -99,6 +99,22 @@ export function QuizCard({
             {result.correct ? "答对了" : `正确答案是 ${String.fromCharCode(65 + result.answer_index)}`}
           </p>
           <p className="mt-1 leading-relaxed text-muted">{result.explanation}</p>
+            {!result.correct && result.wrong_reason ? (
+              <p className="mt-2 rounded-xl bg-warning/10 px-2 py-1.5 text-[11px] text-warning">
+                {result.wrong_reason}
+              </p>
+            ) : null}
+            {!result.correct && result.retry_hint ? (
+              <p className="mt-1 rounded-xl bg-surface-2 px-2 py-1.5 text-[11px] text-muted">
+                {result.retry_hint}
+              </p>
+            ) : null}
+            {result.support ? (
+              <p className="mt-1 rounded-xl bg-primary-soft px-2 py-1.5 text-[11px] text-primary">
+                {result.support.reason}
+                {result.support.node ? ` 先去补：${result.support.node.name}` : ""}
+              </p>
+            ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
             <span>掌握度 {result.mastery.score}</span>
             <span>·</span>
