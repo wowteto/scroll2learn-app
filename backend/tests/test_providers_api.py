@@ -186,8 +186,11 @@ def test_unknown_provider_returns_404(client):
     assert client.post("/api/providers/p_nope/activate", json={}).status_code == 404
 
 
-def test_remote_host_needs_real_admin_token(monkeypatch):
+def test_remote_host_needs_real_admin_token(monkeypatch, tmp_path):
+    from app import deps
     from app.config import get_settings
+
+    monkeypatch.setattr(deps, "OWNER_TOKEN_FILE", tmp_path / "owner_token.txt")
 
     settings = get_settings()
     monkeypatch.setattr(settings, "admin_token", "dev-admin-token")
