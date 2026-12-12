@@ -41,12 +41,21 @@ def test_quiz_tiers_normalizes_legacy_flat_quiz(client):
     from app.database import SessionLocal
 
     with SessionLocal() as db:
-        node = db.scalar(
-            select(KnowledgeNode).where(KnowledgeNode.quiz.is_not(None)).limit(1)
+        node = KnowledgeNode(
+            slug="legacy-flat-node",
+            name="旧格式节点",
+            domain="测试",
+            summary="legacy",
+            difficulty=1,
+            quiz={"question": "1+1=?", "options": ["1", "2"], "answer": 1, "explanation": "等于 2"},
+            status="published",
         )
+        db.add(node)
+        db.flush()
         tiers = learning.quiz_tiers(node)
-        assert len(tiers) == 1
-        assert tiers[0]["level"] == 1
+        db.rollback()
+    assert len(tiers) == 1
+    assert tiers[0]["level"] == 1
 
 
 def test_quiz_tiers_returns_three_levels(client):

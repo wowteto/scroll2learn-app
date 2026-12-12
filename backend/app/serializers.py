@@ -76,6 +76,15 @@ def post_card(
     }
 
 
+def _quiz_view(quiz):
+    """Keep the old flat shape for clients while exposing tiers."""
+    if isinstance(quiz, dict) and isinstance(quiz.get("tiers"), list) and quiz["tiers"]:
+        first = dict(quiz["tiers"][0])
+        first["tiers"] = quiz["tiers"]
+        return first
+    return quiz
+
+
 def post_detail(
     post: Post,
     author: AIPersona,
@@ -118,7 +127,7 @@ def post_detail(
                     "domain": node.domain,
                     "summary": node.summary,
                     "difficulty": node.difficulty,
-                    "quiz": node.quiz,
+                    "quiz": _quiz_view(node.quiz),
                     "mastery": (mastery or {}).get(node.id),
                 }
                 for node in nodes
