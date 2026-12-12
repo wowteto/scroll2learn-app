@@ -44,6 +44,24 @@ class ActivateIn(BaseModel):
     model: str | None = Field(default=None, max_length=120)
 
 
+class OwnerTokenIn(BaseModel):
+    token: str = Field(min_length=24, max_length=128)
+
+
+@router.post("/owner/token")
+def set_owner_token(
+    payload: OwnerTokenIn,
+    request: Request,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> dict:
+    from app.deps import OWNER_TOKEN_FILE, is_loopback
+
+    if not is_loopback(request):
+        raise HTTPException(status_code=403, detail="只能在运行服务的这台电脑上设置所有者令牌")
+    OWNER_TOKEN_FILE.write_text(payload.token.strip(), encoding="utf-8")
+    return {"ok": True, "note": "令牌已保存到本机；远程页面请填同一个令牌"}
+
+
 def require_ajax(x_requested_with: str | None = Header(default=None, alias="X-Requested-With")) -> None:
     """Forces a CORS preflight on bodyless POSTs (blocks cross-site CSRF)."""
     if (x_requested_with or "").strip() != "shuaxue":

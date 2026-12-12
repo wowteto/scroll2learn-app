@@ -17,3 +17,6 @@ __pycache__/
 *.log
 .DS_Store
 *.tsbuildinfo
+
+OWNER-TOKEN.txt
+owner_token.txt

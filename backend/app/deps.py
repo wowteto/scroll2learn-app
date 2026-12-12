@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import secrets
+from pathlib import Path
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -63,6 +64,16 @@ def require_admin(
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 PLACEHOLDER_TOKENS = {"dev-admin-token", "change-me-admin", "change-me-admin-token", ""}
+OWNER_TOKEN_FILE = Path(__file__).resolve().parent.parent / "owner_token.txt"
+
+
+def active_admin_token() -> str:
+    """Owner token set from the UI wins over the env default."""
+    try:
+        value = OWNER_TOKEN_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        value = ""
+    return value or (settings.admin_token or "").strip()
 
 
 def is_loopback(request: Request) -> bool:
@@ -83,7 +94,7 @@ def require_local_owner(
     if host in LOCAL_HOSTS:
         return
     token = (x_admin_token or "").strip()
-    configured = (settings.admin_token or "").strip()
+    configured = active_admin_token()
     if token and configured and configured not in PLACEHOLDER_TOKENS:
         if secrets.compare_digest(token, configured):
             return

@@ -70,12 +70,29 @@ export default function SetupPage() {
   const [tests, setTests] = useState<Record<string, TestResult>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [ownerToken, setOwnerToken] = useState("");
+
+  useEffect(() => {
+    setOwnerToken(localStorage.getItem("shuaxue_owner") || "");
+  }, []);
+
+  const call = useCallback(
+    <T,>(path: string, options: RequestInit = {}) =>
+      apiFetch<T>(path, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          ...(ownerToken ? { "X-Admin-Token": ownerToken } : {}),
+        },
+      }),
+    [ownerToken],
+  );
 
   const load = useCallback(async () => {
     try {
       const [data, catalog] = await Promise.all([
-        apiFetch<State>("/providers"),
-        apiFetch<{ kinds: Kind[] }>("/providers/kinds"),
+        call<State>("/providers"),
+        call<{ kinds: Kind[] }>("/providers/kinds"),
       ]);
       setState(data);
       setKinds(catalog.kinds);
@@ -105,7 +122,7 @@ export default function SetupPage() {
     setError("");
     setNotice("");
     try {
-      const data = await apiFetch<State>("/providers", {
+      const data = await call<State>("/providers", {
         method: "POST",
         body: JSON.stringify({
           kind,
@@ -134,7 +151,7 @@ export default function SetupPage() {
     setBusy(`activate:${entry.id}`);
     setError("");
     try {
-      const data = await apiFetch<State>(`/providers/${entry.id}/activate`, {
+      const data = await call<State>(`/providers/${entry.id}/activate`, {
         method: "POST",
         body: JSON.stringify({ model: nextModel || undefined }),
       });
@@ -153,7 +170,7 @@ export default function SetupPage() {
     setBusy(`test:${entry.id}`);
     setError("");
     try {
-      const result = await apiFetch<TestResult>(`/providers/${entry.id}/test`, {
+      const result = await call<TestResult>(`/providers/${entry.id}/test`, {
         method: "POST",
         headers: { "X-Requested-With": "shuaxue" },
       });
@@ -169,7 +186,7 @@ export default function SetupPage() {
     setBusy(`delete:${entry.id}`);
     setError("");
     try {
-      const data = await apiFetch<State>(`/providers/${entry.id}`, { method: "DELETE" });
+      const data = await call<State>(`/providers/${entry.id}`, { method: "DELETE" });
       setState(data);
       setNotice(t("已删除", "Deleted"));
       window.dispatchEvent(new Event("shuaxue:ai-updated"));
@@ -183,7 +200,7 @@ export default function SetupPage() {
   async function fetchModels(entry: ProviderEntry) {
     setBusy(`models:${entry.id}`);
     try {
-      const data = await apiFetch<{ models: string[]; note?: string }>(`/providers/${entry.id}/models`);
+      const data = await call<{ models: string[]; note?: string }>(`/providers/${entry.id}/models`);
       await load();
       setNotice(
         data.models.length
@@ -440,6 +457,19 @@ export default function SetupPage() {
         <p className="inline-flex items-center gap-1 font-semibold text-ink">
           <KeyRound size={12} /> {t("安全说明", "Security notes")}
         </p>
+        <label className="mt-2 block text-[11px] font-semibold">
+          所有者令牌（远程页面导入 Key 用；存在这台电脑的浏览器里）
+          <input
+            value={ownerToken}
+            onChange={(event) => {
+              setOwnerToken(event.target.value.trim());
+              if (event.target.value.trim()) localStorage.setItem("shuaxue_owner", event.target.value.trim());
+              else localStorage.removeItem("shuaxue_owner");
+            }}
+            placeholder="在本机用 /api/providers/owner/token 设置，然后粘贴到这里"
+            className="mt-1 h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 font-mono text-xs outline-none focus:border-primary"
+          />
+        </label>
         <p className="mt-1">
           {t(
             "Key 只保存在本机后端，页面只显示末尾 4 位；接口响应和错误信息不会回显 Key。Base URL 会做基本校验（拒绝 file://、云元数据地址等）。本项目只使用官方 API，不做抓取登录 Cookie 或绕过供应商订阅限制的接入。",
