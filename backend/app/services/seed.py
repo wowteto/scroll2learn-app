@@ -17,6 +17,7 @@ from app.models import (
     PostSource,
     new_id,
 )
+from app.quiz_tiers import TIERS as QUIZ_TIERS
 from app.seed_data import EDGES, NODES, PERSONAS
 from app.seed_posts import POSTS
 from app.services.prompts import upsert_prompt_templates
@@ -198,10 +199,26 @@ def _seed_ai_comments(db: Session, post: Post) -> None:
     post.comment_count_ai = int(count or 0)
 
 
+def _seed_quiz_tiers(db: Session) -> int:
+    updated = 0
+    for slug, tiers in QUIZ_TIERS.items():
+        node = db.scalar(select(KnowledgeNode).where(KnowledgeNode.slug == slug))
+        if node is None:
+            continue
+        quiz = node.quiz if isinstance(node.quiz, dict) else {}
+        if isinstance(quiz.get("tiers"), list) and quiz["tiers"]:
+            continue
+        node.quiz = {"tiers": tiers}
+        updated += 1
+    db.flush()
+    return updated
+
+
 def seed_database(db: Session) -> dict:
     personas = _seed_personas(db)
     nodes, new_nodes = _seed_nodes(db)
     new_posts = _seed_posts(db, personas, nodes)
     prompts = upsert_prompt_templates(db)
+    tiers = _seed_quiz_tiers(db)
     db.commit()
-    return {"new_posts": new_posts, "new_nodes": len(new_nodes), "new_prompts": prompts}
+    return {"new_posts": new_posts, "new_nodes": len(new_nodes), "new_prompts": prompts, "quiz_tiers": tiers}
