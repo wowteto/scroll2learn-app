@@ -22,6 +22,53 @@ router = APIRouter(prefix="/providers", tags=["providers"])
 ProviderKind = Literal["openai", "anthropic", "ollama", "offline"]
 
 
+class DiscoverIn(BaseModel):
+    base_url: str | None = Field(default=None, max_length=400)
+    api_key: str | None = Field(default=None, max_length=400)
+    kind: Literal["openai", "ollama"] = "openai"
+
+
+def _fetch_models(base_url: str, api_key: str, kind: str) -> list[str]:
+    import httpx
+
+    base = (base_url or "").rstrip("/")
+    if kind == "ollama":
+        url = f"{base}/api/tags"
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    else:
+        url = f"{base}/models"
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"} if api_key else {}
+    with httpx.Client(timeout=20) as client:
+        response = client.get(url, headers=headers)
+        if response.status_code >= 400:
+            raise ProviderError("auth" if response.status_code in (401, 403) else "bad_request", f"HTTP {response.status_code}")
+        data = response.json()
+    if kind == "ollama":
+        return [str(item.get("name") or "") for item in (data.get("models") or []) if isinstance(item, dict)]
+    return [str(item.get("id") or "") for item in (data.get("data") or []) if isinstance(item, dict)]
+
+
+@router.post("/discover")
+def discover_models(
+    payload: DiscoverIn,
+    request: Request,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> dict:
+    """输入 Base URL + Key，直接拉取该服务商的模型列表（不落盘）。"""
+    require_local_owner(request, x_admin_token)
+    try:
+        base = local_settings.validate_base_url(payload.base_url or "http://127.0.0.1:11434")
+    except local_settings.ConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        models = _fetch_models(base, (payload.api_key or "").strip(), payload.kind)
+    except ProviderError as exc:
+        return {"ok": False, "models": [], "error_kind": exc.kind, "error": exc.message}
+    except Exception as exc:  # noqa: BLE001 - surface a readable message, never the key
+        return {"ok": False, "models": [], "error_kind": "network", "error": type(exc).__name__}
+    return {"ok": True, "models": [m for m in models if m][:200], "count": len(models)}
+
+
 class ProviderIn(BaseModel):
     kind: ProviderKind
     label: str | None = Field(default=None, max_length=60)

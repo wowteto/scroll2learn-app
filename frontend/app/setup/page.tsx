@@ -71,6 +71,9 @@ export default function SetupPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [ownerToken, setOwnerToken] = useState("");
+  const [discovered, setDiscovered] = useState<string[]>([]);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState("");
 
   useEffect(() => {
     setOwnerToken(localStorage.getItem("shuaxue_owner") || "");
@@ -216,6 +219,29 @@ export default function SetupPage() {
 
   const effective = state?.effective;
   const activeEntry = state?.local.providers.find((item) => item.id === state.local.active_provider_id);
+
+  async function pullModels() {
+    setDiscovering(true);
+    setDiscoverError("");
+    try {
+      const data = await call<{ ok: boolean; models: string[]; error?: string }>("/providers/discover", {
+        method: "POST",
+        body: JSON.stringify({ base_url: baseUrl.trim() || undefined, api_key: apiKey.trim() || undefined, kind: kind === "ollama" ? "ollama" : "openai" }),
+      });
+      if (!data.ok) {
+        setDiscoverError(data.error || t("拉取失败", "Could not fetch models"));
+        setDiscovered([]);
+      } else {
+        setDiscovered(data.models);
+        if (data.models[0]) setModel(data.models[0]);
+        setNotice(`${t("已拉取 ", "Found ")}${data.models.length}${t(" 个模型", " models")}`);
+      }
+    } catch (err) {
+      setDiscoverError(err instanceof Error ? err.message : t("拉取失败", "Could not fetch models"));
+    } finally {
+      setDiscovering(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -414,12 +440,22 @@ export default function SetupPage() {
               ) : null}
               <label className="block text-xs font-semibold">
                 {t("模型", "Model")}
-                <input
-                  value={model}
-                  onChange={(event) => setModel(event.target.value.trim())}
-                  placeholder={kinds.find((item) => item.kind === kind)?.default_model || t("模型名", "Model name")}
-                  className="mt-1 h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary"
-                />
+                <div className="mt-1 flex gap-2">
+                  <input
+                    list="discovered-models"
+                    value={model}
+                    onChange={(event) => setModel(event.target.value.trim())}
+                    placeholder={kinds.find((item) => item.kind === kind)?.default_model || t("模型名", "Model name")}
+                    className="h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary"
+                  />
+                  <datalist id="discovered-models">
+                    {discovered.map((name) => <option key={name} value={name} />)}
+                  </datalist>
+                  <Button type="button" variant="outline" className="h-10 shrink-0" disabled={discovering} onClick={() => void pullModels()}>
+                    {discovering ? t("拉取中", "Fetching") : t("拉取模型", "Fetch models")}
+                  </Button>
+                </div>
+                {discoverError ? <p className="mt-1 text-[11px] text-danger">{discoverError}</p> : null}
               </label>
               <label className="block text-xs font-semibold">
                 {t("超时（秒，5-180）", "Timeout (sec, 5-180)")}

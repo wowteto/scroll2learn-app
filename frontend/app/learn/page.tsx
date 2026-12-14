@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { PostCard } from "@/components/feed/post-card";
 import { useApp } from "@/components/providers/app-provider";
+import { useI18n } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +19,7 @@ const EXAMPLES = ["我想学习计算机科学", "我想搞懂概率", "我想�
 
 export default function LearnPage() {
   const { request, showToast } = useApp();
+  const { t } = useI18n();
   const [goal, setGoal] = useState("");
   const [result, setResult] = useState<GoalResponse | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
@@ -273,9 +275,9 @@ export default function LearnPage() {
       ) : null}
       <header>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Learn</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">给自己定一个学习目标</h1>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t("给自己定一个学习目标", "Set a learning goal")}</h1>
         <p className="mt-1 text-sm text-muted">
-          说一句人话就行。系统会拆成知识点、补前置、按你的进度推荐下一篇。
+          {t("说一句人话就行。系统会拆成知识点、补前置、按你的进度推荐下一篇。", "Say it in plain words. We split it into nodes, fill prerequisites, and recommend the next card.")}
         </p>
       </header>
 
@@ -322,7 +324,7 @@ export default function LearnPage() {
 
       <div className="mt-5 rounded-card border border-line bg-surface p-4 shadow-soft sm:p-5">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Compass size={16} className="text-primary" /> 你现在想学什么？
+          <Compass size={16} className="text-primary" /> {t("你现在想学什么？", "What do you want to learn?")}
         </div>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
@@ -337,7 +339,7 @@ export default function LearnPage() {
           />
           <Button className="h-11" disabled={loading} onClick={() => void submitGoal()}>
             {loading ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
-            {loading ? "生成计划" : "生成学习计划"}
+            {loading ? t("生成计划", "Planning") : t("生成学习计划", "Build a plan")}
           </Button>
         </div>
 
@@ -362,8 +364,8 @@ export default function LearnPage() {
       <section className="mt-5 rounded-card border border-line bg-surface p-4 shadow-soft sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <FileUp size={16} className="text-primary" />
-          <h2 className="text-lg font-bold">我的书</h2>
-          <span className="text-[11px] text-muted">导入一本书 → 书名变成可刷主题</span>
+          <h2 className="text-lg font-bold">{t("我的书", "My books")}</h2>
+          <span className="text-[11px] text-muted">{t("导入一本书", "Import a book")} → 书名变成可刷主题</span>
           <Button size="sm" className="ml-auto" onClick={() => setImportOpen(true)}>
             <FileUp size={14} /> 导入一本书
           </Button>
@@ -505,14 +507,14 @@ export default function LearnPage() {
       ) : !loading ? (
         <div className="mt-6">
           <EmptyState
-            title="还没生成计划"
+            title={t("还没生成计划", "No plan yet")}
             description="在上面输入一个主题，或点一个示例。计划会保存到「我的」。"
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {[
-              { icon: Target, title: "拆知识点", text: "把大目标拆成 3-6 个可学节点" },
-              { icon: Sparkles, title: "配帖子", text: "按难度和前置推荐入门内容" },
-              { icon: CalendarClock, title: "安排复习", text: "用测验与间隔复习推进掌握" },
+              { icon: Target, title: t("拆知识点", "Split into nodes"), text: "把大目标拆成 3-6 个可学节点" },
+              { icon: Sparkles, title: t("配帖子", "Match cards"), text: "按难度和前置推荐入门内容" },
+              { icon: CalendarClock, title: t("安排复习", "Schedule review"), text: "用测验与间隔复习推进掌握" },
             ].map((item) => (
               <div key={item.title} className="rounded-card border border-line bg-surface p-4">
                 <item.icon size={18} className="text-primary" />
