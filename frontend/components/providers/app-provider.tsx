@@ -124,9 +124,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
     try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
       const auto = await apiFetch<{ access_token: string; user: ProfilePayload }>("/auth/local-auto", {
         method: "POST",
-      });
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
       localStorage.setItem(TOKEN_KEY, auto.access_token);
       setToken(auto.access_token);
       applyUser(auto.user);
@@ -136,6 +139,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setStatus("guest");
     }
   }, [applyUser]);
+
+  // boot watchdog: never leave the UI on the loading screen forever
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setStatus((current) => (current === "loading" ? "guest" : current));
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (bootStarted.current) return;

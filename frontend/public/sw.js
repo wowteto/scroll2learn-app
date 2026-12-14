@@ -1,5 +1,5 @@
 /* 刷学 PWA shell cache. API responses are never cached. */
-const CACHE = "shuaxue-shell-v1";
+const CACHE = "shuaxue-shell-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-maskable.svg"];
 
 self.addEventListener("install", (event) => {
