@@ -365,6 +365,42 @@ def local_login(payload: LocalLoginIn, db: Session = Depends(get_db)) -> dict:
     }
 
 
+@router.post("/local-auto")
+def local_auto(request: Request, db: Session = Depends(get_db)) -> dict:
+    """本机默认账户：打开即用，不需要注册。只允许本机回环地址。"""
+    if not is_loopback(request):
+        raise HTTPException(status_code=403, detail="默认账户只允许在本机使用")
+    user = db.scalar(select(User).where(User.handle == "owner"))
+    if user is None:
+        user = User(
+            handle="owner",
+            email=None,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            email_verified=True,
+            account_type="local",
+            is_anonymous=False,
+            legal_acceptances=acceptance_payload(),
+            role="admin",
+            status="active",
+        )
+        db.add(user)
+        db.flush()
+        set_user_context(db, user.id)
+        ensure_user_bundle(db, user, "本机用户")
+    else:
+        set_user_context(db, user.id)
+        ensure_user_bundle(db, user)
+    token = create_access_token(user.id)
+    result = profile_payload(db, user)
+    db.commit()
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": result,
+        "verification": {"required": False, "local_account": True},
+    }
+
+
 @router.post("/upgrade")
 def upgrade_anonymous(
     payload: UpgradeIn,
