@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     local_config_path: str = "local_config.json"
     # 首次启动是否导入示例卡片（默认关闭：内容由 AI 生成）
     seed_posts: bool = False
+    # 允许远程（隧道/公网）直接设置 Provider；仅用于个人测试
+    allow_remote_setup: bool = True
 
     search_provider: str = "wikipedia"
     search_api_key: str = ""

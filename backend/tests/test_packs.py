@@ -239,7 +239,10 @@ def test_export_topic_pack_excludes_private_posts(client):
     assert "私人卡不该导出" not in titles
 
 
-def test_remote_import_requires_admin_token(client):
+def test_remote_import_requires_admin_token(client, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "allow_remote_setup", False)
     from types import SimpleNamespace
 
     from fastapi import HTTPException

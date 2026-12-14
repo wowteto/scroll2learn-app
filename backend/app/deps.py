@@ -91,6 +91,8 @@ def require_local_owner(
     Remote callers must present a real (non-placeholder) admin token; this keeps a
     docker deployment usable while refusing the shipped development default.
     """
+    if settings.allow_remote_setup:
+        return
     host = request.client.host if request.client else ""
     if host in LOCAL_HOSTS:
         return

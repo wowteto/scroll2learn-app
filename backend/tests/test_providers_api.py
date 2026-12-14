@@ -190,6 +190,7 @@ def test_remote_host_needs_real_admin_token(monkeypatch, tmp_path):
     from app import deps
     from app.config import get_settings
 
+    monkeypatch.setattr(get_settings(), "allow_remote_setup", False)
     monkeypatch.setattr(deps, "OWNER_TOKEN_FILE", tmp_path / "owner_token.txt")
 
     settings = get_settings()
