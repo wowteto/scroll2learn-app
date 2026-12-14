@@ -41,6 +41,7 @@ const MORE = [
   { href: "/setup", label: "导入 AI Key", en: "AI key", icon: KeyRound },
   { href: "/packs", label: "人格/知识包", en: "Packs", icon: Package },
   { href: "/memory", label: "AI 记忆", en: "AI memory", icon: Brain },
+  { href: "/settings", label: "设置", en: "Settings", icon: Settings2 },
   { href: "/admin", label: "管理后台", en: "Admin", icon: ShieldCheck },
 ];
 
