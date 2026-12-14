@@ -466,7 +466,7 @@ export default function SetupPage() {
                   className="mt-1 h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 font-mono text-xs outline-none focus:border-primary"
                 />
               </label>
-              {kind !== "ollama" && kind !== "offline" ? (
+              {kind !== "ollama" ? (
                 <label className="block text-xs font-semibold">
                   API Key
                   <input
