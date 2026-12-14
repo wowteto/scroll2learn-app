@@ -2,7 +2,7 @@
 
 import { ArrowRight, BookOpen, CalendarClock, Compass, FileUp, RefreshCw, Sparkles, Target } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { PostCard } from "@/components/feed/post-card";
 import { useApp } from "@/components/providers/app-provider";
@@ -26,6 +26,14 @@ export default function LearnPage() {
   const [loading, setLoading] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [roadmap, setRoadmap] = useState<null | { topic: string; stages: Array<{ name: string; goal: string }> }>(null);
+  const [stageBusy, setStageBusy] = useState("");
+  const [topicInfo, setTopicInfo] = useState<null | {
+    active_topic: string;
+    subtopics: Array<{ slug: string; name: string; summary: string; score: number; quiz_count: number; status: string; post_id: string | null }>;
+    mastered: number;
+    total: number;
+  }>(null);
   const [graph, setGraph] = useState<null | { nodes: Array<{ id: string; slug: string; name: string; domain: string; score: number; post_id: string | null }>; edges: Array<{ from: string; to: string; relation: string }> }>(null);
   const [nextStep, setNextStep] = useState<null | {
     done: boolean;
@@ -147,6 +155,7 @@ export default function LearnPage() {
         });
         const fresh = await request<typeof nextStep>("/learning/next-step");
         setNextStep(fresh);
+        void loadTopic();
         showToast(`${gen.subtopics.length} 个小关卡已生成，回首页就能刷到`, "success");
       } catch {
         showToast("暂时无法细分成小关卡：先在 /setup 配置模型 Key", "info");
@@ -218,6 +227,29 @@ export default function LearnPage() {
     };
   }, [request]);
 
+  const loadTopic = useCallback(async () => {
+    try {
+      const info = await request<typeof topicInfo>("/learning/topic");
+      setTopicInfo(info);
+      if (info?.active_topic) setGoal((prev) => prev || info.active_topic);
+      if (info?.active_topic) {
+        const plan = await request<{ topic: string; stages: Array<{ name: string; goal: string }> }>(
+          `/learning/roadmap?topic=${encodeURIComponent(info.active_topic)}`,
+        );
+        setRoadmap(plan);
+      } else {
+        setRoadmap(null);
+      }
+    } catch {
+      setTopicInfo(null);
+      setRoadmap(null);
+    }
+  }, [request]);
+
+  useEffect(() => {
+    void loadTopic();
+  }, [loadTopic]);
+
   useEffect(() => {
     let cancelled = false;
     request<{ nodes: Array<{ id: string; slug: string; name: string; domain: string; score: number; post_id: string | null }>; edges: Array<{ from: string; to: string; relation: string }> }>("/learning/graph")
@@ -253,8 +285,95 @@ export default function LearnPage() {
     }
   }
 
+  async function startStage(stageName: string) {
+    if (!topicInfo?.active_topic) return;
+    setStageBusy(stageName);
+    try {
+      await request("/learning/topic/expand", {
+        method: "POST",
+        body: JSON.stringify({ goal: topicInfo.active_topic, stage: stageName, count: 3 }),
+      });
+      const fresh = await request<typeof nextStep>("/learning/next-step");
+      setNextStep(fresh);
+      await loadTopic();
+      showToast(`${stageName} 已生成`, "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "生成失败", "error");
+    } finally {
+      setStageBusy("");
+    }
+  }
+
   return (
     <div className="mx-auto max-w-3xl">
+      {roadmap?.stages.length ? (
+        <div className="mb-4 rounded-card border border-line bg-surface p-4 shadow-soft">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-primary">完整路线</span>
+            <span className="text-[10px] text-muted">{roadmap.stages.length} 个阶段 · 按需生成</span>
+          </div>
+          <div className="mt-2 space-y-1">
+            {roadmap.stages.map((stage) => (
+              <div key={stage.name} className="flex items-center gap-2 rounded-xl border border-line/60 px-2 py-1.5 text-[11px]">
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{stage.name}</span>
+                  <span className="ml-1 text-muted">{stage.goal}</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={stageBusy !== ""}
+                  onClick={() => void startStage(stage.name)}
+                >
+                  {stageBusy === stage.name ? "生成中" : "开始这一阶"}
+                </Button>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-muted">只生成当前阶段的卡片与题；后面的阶段等走到再生成，避免一次烧光额度。</p>
+        </div>
+      ) : null}
+
+      {topicInfo?.active_topic ? (
+        <div className="mb-4 rounded-card border border-line bg-surface p-4 shadow-soft">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-primary">当前主题</span>
+            <span className="text-sm font-semibold">{topicInfo.active_topic}</span>
+            <span className="ml-auto text-[10px] text-muted">
+              {topicInfo.mastered}/{topicInfo.total} 已掌握
+            </span>
+          </div>
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+            <div
+              className="h-full rounded-full bg-primary transition-all"
+              style={{ width: `${topicInfo.total ? Math.round((topicInfo.mastered / topicInfo.total) * 100) : 0}%` }}
+            />
+          </div>
+          <div className="mt-3 space-y-1">
+            {topicInfo.subtopics.map((item) => (
+              <div key={item.slug} className="flex items-center gap-2 rounded-xl border border-line/60 px-2 py-1.5 text-[11px]">
+                <span className={item.status === "mastered" ? "text-success" : item.status === "current" ? "text-primary" : "text-muted"}>
+                  {item.status === "mastered" ? "✓" : item.status === "current" ? "▶" : "🔒"}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                <span className="text-muted">{item.score}/70</span>
+                <span className="text-muted">{item.quiz_count} 题</span>
+                {item.status === "locked" ? (
+                  <span className="text-muted">先过前一关</span>
+                ) : (
+                  <>
+                    {item.post_id ? (
+                      <Link href={`/post/${item.post_id}`} className="text-primary underline-offset-2 hover:underline">读卡</Link>
+                    ) : null}
+                    <Link href={`/quiz/${item.slug}`} className="text-primary underline-offset-2 hover:underline">小测</Link>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {nextStep ? (
         <div className="mb-4 rounded-card border border-primary/20 bg-primary-soft/40 p-4 shadow-soft">
           <div className="flex flex-wrap items-center gap-2">

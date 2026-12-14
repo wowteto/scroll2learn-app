@@ -135,6 +135,18 @@ def record_learning_event(
     return {"ok": True, "event_id": event.id, "evidence": "interest" if payload.type in {"view", "like"} else "participation"}
 
 
+@router.get("/roadmap")
+def roadmap(topic: str = "", user: User = Depends(get_current_user)) -> dict:
+    from app import curricula
+
+    stages = curricula.match(topic)
+    return {
+        "topic": topic,
+        "stages": stages or [],
+        "note": "高阶内容按阶段懒生成，避免一次性烧额度；点「开始这一阶」才会生成卡片和题。",
+    }
+
+
 @router.get("/next-step")
 def next_step(
     domain: str | None = None,

@@ -38,6 +38,9 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
     )
     if domain:
         filtered = [node for node in nodes if node.domain == domain]
+        generated = [node for node in filtered if node.slug.startswith("u")]
+        if generated:
+            filtered = generated
         if not filtered:
             linked = set(
                 db.scalars(

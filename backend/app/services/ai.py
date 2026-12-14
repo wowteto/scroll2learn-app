@@ -77,13 +77,13 @@ def parse_json_object(text: str) -> dict:
             lines = lines[:-1]
         raw = "\n".join(lines).strip()
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, strict=False)
     except json.JSONDecodeError:
         start = raw.find("{")
         end = raw.rfind("}")
         if start == -1 or end == -1 or end <= start:
             raise ValueError("模型没有返回 JSON 对象") from None
-        data = json.loads(raw[start : end + 1])
+        data = json.loads(raw[start : end + 1], strict=False)
     if not isinstance(data, dict):
         raise ValueError("模型返回的 JSON 不是对象")
     return data
