@@ -249,7 +249,7 @@ def create_material(
                 "label": "教材卡片",
             },
             topic=topic,
-            domain="我的教材",
+            domain=topic,
             difficulty=1 if len(item["content"]) < 900 else 2,
             learn_goal=f"读完这一节，能复述：{_key_point(item['content'], item['summary'])}",
             core_points=[_key_point(item["content"], item["summary"])],

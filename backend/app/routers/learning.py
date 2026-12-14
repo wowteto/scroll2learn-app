@@ -154,29 +154,13 @@ def next_step(
 def _node_post_id(db: Session, node_id: str) -> str | None:
     from app.models import Post, PostKnowledge
 
-    post_id = db.scalar(
+    return db.scalar(
         select(Post.id)
         .join(PostKnowledge, PostKnowledge.post_id == Post.id)
         .where(PostKnowledge.node_id == node_id, Post.status == "published", Post.visibility == "public")
         .order_by(Post.quality_score.desc())
         .limit(1)
     )
-    if post_id:
-        return post_id
-    node = db.get(KnowledgeNode, node_id)
-    if node is None:
-        return None
-    return db.scalar(
-        select(Post.id)
-        .where(
-            Post.status == "published",
-            Post.visibility == "public",
-            Post.domain == node.domain,
-        )
-        .order_by(Post.quality_score.desc(), Post.published_at.desc())
-        .limit(1)
-    )
-
 
 class SkipIn(BaseModel):
     node_id: str

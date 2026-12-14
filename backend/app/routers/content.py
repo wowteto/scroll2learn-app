@@ -57,11 +57,20 @@ async def generate_cards(
     nodes = list(
         db.scalars(
             select(KnowledgeNode)
-            .where(KnowledgeNode.status == "published")
+            .where(KnowledgeNode.status == "published", KnowledgeNode.domain == payload.topic[:64])
             .order_by(KnowledgeNode.difficulty, KnowledgeNode.slug)
             .limit(6)
         ).all()
     )
+    if not nodes:
+        nodes = list(
+            db.scalars(
+                select(KnowledgeNode)
+                .where(KnowledgeNode.status == "published")
+                .order_by(KnowledgeNode.difficulty, KnowledgeNode.slug)
+                .limit(6)
+            ).all()
+        )
     persona = db.scalar(select(AIPersona).where(AIPersona.enabled.is_(True)).order_by(AIPersona.key))
     if persona is None:
         raise HTTPException(status_code=400, detail="没有人格可用")

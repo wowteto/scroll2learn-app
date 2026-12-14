@@ -146,7 +146,7 @@ async def expand_topic(
                 })
         node = KnowledgeNode(
             id=new_id(), slug=slug, name=name, domain=goal[:64], summary=summary,
-            difficulty=difficulty, quiz={"tiers": tiers} if tiers else {}, status="published",
+            difficulty=difficulty, quiz={"tiers": tiers} if tiers else {}, status="published" if tiers else "draft",
         )
         db.add(node)
         db.flush()
@@ -163,6 +163,8 @@ async def expand_topic(
         )
         if not result.success:
             errors.append(result.error[:80])
+            db.delete(node)
+            db.flush()
             continue
         try:
             parsed = ai.parse_json_object(result.text)

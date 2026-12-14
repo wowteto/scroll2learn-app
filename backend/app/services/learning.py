@@ -158,7 +158,7 @@ def grade_quiz(
         mastery.streak += 1
         gain = {1: 8, 2: 10, 3: 12}.get(level, 8)
         mastery.score = min(100, mastery.score + gain)
-        promote_evidence(mastery, "mastery" if mastery.score >= 80 and mastery.streak >= 2 else "understanding")
+        promote_evidence(mastery, "mastery" if mastery.score >= 70 and mastery.streak >= 2 else "understanding")
         days = _review_interval(mastery.streak)
         mastery.next_review_at = now_utc() + timedelta(days=days)
     else:
@@ -252,7 +252,7 @@ def review_node(db: Session, user: User, profile: UserProfile, node: KnowledgeNo
     mastery.score = min(100, mastery.score + 5)
     mastery.streak += 1
     mastery.last_studied_at = now_utc()
-    promote_evidence(mastery, "mastery" if mastery.score >= 80 and mastery.streak >= 2 else "understanding")
+    promote_evidence(mastery, "mastery" if mastery.score >= 70 and mastery.streak >= 2 else "understanding")
     mastery.next_review_at = now_utc() + timedelta(days=_review_interval(mastery.streak))
     record_event(db, user, profile, "review", node=node, payload={"score": mastery.score})
     db.flush()
