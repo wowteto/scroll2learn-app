@@ -272,7 +272,7 @@ export default function LearnPage() {
                   </Button>
                 ) : null}
                 <Button asChild size="sm" variant="outline">
-                  <Link href="/learn">做这一关的小测</Link>
+                  <Link href={`/quiz/${nextStep.node.slug}`}>做这一关的小测</Link>
                 </Button>
               </div>
             </>

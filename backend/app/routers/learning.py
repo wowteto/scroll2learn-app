@@ -413,6 +413,45 @@ async def explain(
     }
 
 
+@router.get("/node/{slug}")
+def node_detail(
+    slug: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.models import KnowledgeEdge, UserMastery
+    from app.serializers import _quiz_view
+
+    node = db.scalar(select(KnowledgeNode).where(KnowledgeNode.slug == slug))
+    if node is None:
+        raise HTTPException(status_code=404, detail="知识点不存在")
+    row = db.scalar(
+        select(UserMastery).where(UserMastery.user_id == user.id, UserMastery.node_id == node.id)
+    )
+    prereq = db.scalar(
+        select(KnowledgeEdge).where(KnowledgeEdge.to_node_id == node.id, KnowledgeEdge.relation == "prerequisite")
+    )
+    parent = db.get(KnowledgeNode, prereq.from_node_id) if prereq else None
+    return {
+        "node": {
+            "id": node.id,
+            "slug": node.slug,
+            "name": node.name,
+            "domain": node.domain,
+            "summary": node.summary,
+            "difficulty": node.difficulty,
+            "quiz": _quiz_view(node.quiz),
+        },
+        "mastery": {
+            "score": row.score if row else 0,
+            "evidence_level": row.evidence_level if row else "none",
+            "next_review_at": iso_utc(row.next_review_at) if row else None,
+        },
+        "prerequisite": {"slug": parent.slug, "name": parent.name} if parent else None,
+        "post_id": _node_post_id(db, node.id),
+    }
+
+
 @router.get("/graph")
 def graph(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     rows = recommender.mastery_map(db, user.id)
