@@ -217,7 +217,9 @@ def _seed_quiz_tiers(db: Session) -> int:
 def seed_database(db: Session) -> dict:
     personas = _seed_personas(db)
     nodes, new_nodes = _seed_nodes(db)
-    new_posts = _seed_posts(db, personas, nodes)
+    from app.config import get_settings
+
+    new_posts = _seed_posts(db, personas, nodes) if get_settings().seed_posts else 0
     prompts = upsert_prompt_templates(db)
     tiers = _seed_quiz_tiers(db)
     db.commit()

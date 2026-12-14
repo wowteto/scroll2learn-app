@@ -18,6 +18,7 @@ from app.database import Base, SessionLocal, engine, ensure_sqlite_columns, get_
 from app.routers import admin as admin_router
 from app.routers import ai as ai_router
 from app.routers import auth as auth_router
+from app.routers import content as content_router
 from app.routers import feed as feed_router
 from app.routers import learning as learning_router
 from app.routers import materials as materials_router
@@ -111,6 +112,7 @@ async def request_context(request: Request, call_next):
 api = APIRouter()
 api.include_router(auth_router.router)
 api.include_router(feed_router.router)
+api.include_router(content_router.router)
 api.include_router(posts_router.router)
 api.include_router(learning_router.router)
 api.include_router(materials_router.router)

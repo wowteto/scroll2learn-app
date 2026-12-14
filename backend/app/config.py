@@ -55,6 +55,8 @@ class Settings(BaseSettings):
 
     # 本地自带 Key（BYO）配置文件；相对路径以 backend/ 为基准，自动加 .gitignore
     local_config_path: str = "local_config.json"
+    # 首次启动是否导入示例卡片（默认关闭：内容由 AI 生成）
+    seed_posts: bool = False
 
     search_provider: str = "wikipedia"
     search_api_key: str = ""

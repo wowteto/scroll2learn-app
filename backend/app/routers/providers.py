@@ -22,6 +22,36 @@ router = APIRouter(prefix="/providers", tags=["providers"])
 ProviderKind = Literal["openai", "anthropic", "ollama", "offline"]
 
 
+PROVIDER_CATALOG: list[dict] = [
+    {"id": "openai", "label": "OpenAI", "kind": "openai", "base_url": "https://api.openai.com/v1", "default_model": "gpt-4o-mini", "docs": "https://platform.openai.com/api-keys", "note": "官方 API，按量计费"},
+    {"id": "groq", "label": "Groq", "kind": "openai", "base_url": "https://api.groq.com/openai/v1", "default_model": "openai/gpt-oss-20b", "docs": "https://console.groq.com/keys", "note": "免费额度，速度快"},
+    {"id": "deepseek", "label": "DeepSeek", "kind": "openai", "base_url": "https://api.deepseek.com/v1", "default_model": "deepseek-chat", "docs": "https://platform.deepseek.com/api_keys", "note": "便宜，中文好"},
+    {"id": "qwen", "label": "通义千问 DashScope", "kind": "openai", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "default_model": "qwen-plus", "docs": "https://bailian.console.aliyun.com/", "note": "阿里云百炼"},
+    {"id": "moonshot", "label": "Moonshot Kimi", "kind": "openai", "base_url": "https://api.moonshot.cn/v1", "default_model": "moonshot-v1-8k", "docs": "https://platform.moonshot.cn/console/api-keys", "note": "长上下文"},
+    {"id": "zhipu", "label": "智谱 GLM", "kind": "openai", "base_url": "https://open.bigmodel.cn/api/paas/v4", "default_model": "glm-4-flash", "docs": "https://open.bigmodel.cn/usercenter/apikeys", "note": "国内直连"},
+    {"id": "openrouter", "label": "OpenRouter", "kind": "openai", "base_url": "https://openrouter.ai/api/v1", "default_model": "openai/gpt-4o-mini", "docs": "https://openrouter.ai/keys", "note": "聚合多家模型"},
+    {"id": "together", "label": "Together", "kind": "openai", "base_url": "https://api.together.xyz/v1", "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "docs": "https://api.together.ai/settings/api-keys", "note": "开源模型托管"},
+    {"id": "fireworks", "label": "Fireworks", "kind": "openai", "base_url": "https://api.fireworks.ai/inference/v1", "default_model": "accounts/fireworks/models/llama-v3p1-8b-instruct", "docs": "https://fireworks.ai/account/api-keys", "note": "开源模型托管"},
+    {"id": "mistral", "label": "Mistral", "kind": "openai", "base_url": "https://api.mistral.ai/v1", "default_model": "mistral-small-latest", "docs": "https://console.mistral.ai/api-keys/", "note": "欧洲厂商"},
+    {"id": "xai", "label": "xAI Grok", "kind": "openai", "base_url": "https://api.x.ai/v1", "default_model": "grok-2-latest", "docs": "https://console.x.ai/", "note": "xAI 官方"},
+    {"id": "cerebras", "label": "Cerebras", "kind": "openai", "base_url": "https://api.cerebras.ai/v1", "default_model": "llama3.1-8b", "docs": "https://cloud.cerebras.ai/", "note": "推理极快"},
+    {"id": "siliconflow", "label": "硅基流动 SiliconFlow", "kind": "openai", "base_url": "https://api.siliconflow.cn/v1", "default_model": "Qwen/Qwen2.5-7B-Instruct", "docs": "https://cloud.siliconflow.cn/account/ak", "note": "国内聚合，有免费模型"},
+    {"id": "gemini", "label": "Google Gemini（OpenAI 兼容）", "kind": "openai", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "default_model": "gemini-2.0-flash", "docs": "https://aistudio.google.com/apikey", "note": "有免费额度"},
+    {"id": "anthropic", "label": "Anthropic Claude", "kind": "anthropic", "base_url": "https://api.anthropic.com", "default_model": "", "docs": "https://console.anthropic.com/settings/keys", "note": "需自填模型名"},
+    {"id": "ollama", "label": "Ollama（本机）", "kind": "ollama", "base_url": "http://127.0.0.1:11434", "default_model": "llama3.2", "docs": "https://ollama.com/", "note": "不用 Key，先 ollama pull"},
+    {"id": "custom", "label": "其他 OpenAI 兼容服务", "kind": "openai", "base_url": "", "default_model": "", "docs": "", "note": "自己填 Base URL（/v1 结尾）"},
+]
+
+
+@router.get("/catalog")
+def provider_catalog(
+    request: Request,
+    x_admin_token: str | None = Header(default=None, alias="X-Admin-Token"),
+) -> dict:
+    require_local_owner(request, x_admin_token)
+    return {"providers": PROVIDER_CATALOG}
+
+
 class DiscoverIn(BaseModel):
     base_url: str | None = Field(default=None, max_length=400)
     api_key: str | None = Field(default=None, max_length=400)
@@ -61,7 +91,13 @@ def discover_models(
     except local_settings.ConfigError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        models = _fetch_models(base, (payload.api_key or "").strip(), payload.kind)
+        try:
+            models = _fetch_models(base, (payload.api_key or "").strip(), payload.kind)
+        except ProviderError:
+            if payload.kind != "openai" or base.endswith("/v1") or base.endswith("/v4"):
+                raise
+            models = _fetch_models(base + "/v1", (payload.api_key or "").strip(), payload.kind)
+            base = base + "/v1"
     except ProviderError as exc:
         return {"ok": False, "models": [], "error_kind": exc.kind, "error": exc.message}
     except Exception as exc:  # noqa: BLE001 - surface a readable message, never the key

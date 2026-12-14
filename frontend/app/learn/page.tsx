@@ -228,6 +228,20 @@ export default function LearnPage() {
     }
   }
 
+  async function generateCards() {
+    const topic = goal.trim() || "通用知识";
+    try {
+      const data = await request<{ count: number }>("/content/generate", {
+        method: "POST",
+        body: JSON.stringify({ topic, count: 3 }),
+      });
+      showToast(`${data.count} 张 AI 卡片已生成`, "success");
+      await request<DashboardData>("/learning/dashboard").then(setDashboard).catch(() => undefined);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "生成失败（需要先配置模型 Key）", "error");
+    }
+  }
+
   return (
     <div className="mx-auto max-w-3xl">
       {nextStep ? (
@@ -340,6 +354,9 @@ export default function LearnPage() {
           <Button className="h-11" disabled={loading} onClick={() => void submitGoal()}>
             {loading ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
             {loading ? t("生成计划", "Planning") : t("生成学习计划", "Build a plan")}
+          </Button>
+          <Button variant="outline" className="h-11" onClick={() => void generateCards()}>
+            <Sparkles size={15} /> {t("AI 生成 3 张卡", "Generate 3 cards")}
           </Button>
         </div>
 

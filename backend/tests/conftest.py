@@ -1,5 +1,6 @@
 import os
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +11,7 @@ if os.path.exists(TEST_DB):
 os.environ["DATABASE_URL"] = f"sqlite:///{TEST_DB.replace(os.sep, '/')}"
 os.environ["JWT_SECRET"] = "test-only-secret"
 os.environ["ADMIN_TOKEN"] = "test-admin-token"
+os.environ["SEED_POSTS"] = "true"
 os.environ["AI_PROVIDER"] = "offline"
 os.environ["AI_DAILY_BUDGET_USD"] = "0"
 
@@ -27,10 +29,14 @@ from app.services.seed import seed_database  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def _clean_local_providers():
+def _clean_local_providers(monkeypatch):
     """Every test starts without a user-imported provider on disk."""
-    from app import local_settings
+    from app import deps, local_settings
 
+    owner = Path(tempfile.gettempdir()) / "shuaxue_owner_token_test.txt"
+    if owner.exists():
+        owner.unlink()
+    monkeypatch.setattr(deps, "OWNER_TOKEN_FILE", owner)
     local_settings.clear_all()
     yield
     local_settings.clear_all()

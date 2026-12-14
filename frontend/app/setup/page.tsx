@@ -58,6 +58,7 @@ export default function SetupPage() {
   const { t, lang } = useI18n();
   const [state, setState] = useState<State | null>(null);
   const [kinds, setKinds] = useState<Kind[]>([]);
+  const [presets, setPresets] = useState<Array<{ id: string; label: string; kind: string; base_url: string; default_model: string; docs: string; note: string }>>([]);
   const [expanded, setExpanded] = useState(false);
   const [kind, setKind] = useState<Kind["kind"]>("openai");
   const [label, setLabel] = useState("");
@@ -93,12 +94,14 @@ export default function SetupPage() {
 
   const load = useCallback(async () => {
     try {
-      const [data, catalog] = await Promise.all([
+      const [data, catalog, vendor] = await Promise.all([
         call<State>("/providers"),
         call<{ kinds: Kind[] }>("/providers/kinds"),
+        call<{ providers: Array<{ id: string; label: string; kind: string; base_url: string; default_model: string; docs: string; note: string }> }>("/providers/catalog"),
       ]);
       setState(data);
       setKinds(catalog.kinds);
+      setPresets(vendor.providers);
       const active = data.local.providers.find((item) => item.id === data.local.active_provider_id);
       setActiveModel((prev) => prev || active?.model || "");
     } catch (err) {
@@ -241,6 +244,15 @@ export default function SetupPage() {
     } finally {
       setDiscovering(false);
     }
+  }
+
+  function applyPreset(item: (typeof presets)[number]) {
+    setKind((item.kind === "anthropic" ? "anthropic" : item.kind === "ollama" ? "ollama" : "openai") as Kind["kind"]);
+    setBaseUrl(item.base_url);
+    setModel(item.default_model);
+    setApiKey("");
+    setLabel(item.label);
+    setError("");
   }
 
   return (
@@ -387,6 +399,35 @@ export default function SetupPage() {
 
       {expanded ? (
         <div className="mt-4 space-y-3 rounded-card border border-line bg-surface p-4 shadow-soft">
+          {presets.length ? (
+            <div>
+              <p className="mb-1 text-[11px] font-semibold">{t("常用厂商（点一下自动填网址）", "Popular vendors (click to fill URL)")}</p>
+              <div className="flex flex-wrap gap-1">
+                {presets.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => applyPreset(item)}
+                    className="rounded-full border border-line bg-surface-2 px-2 py-1 text-[10px] hover:border-primary/50"
+                    title={item.note}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {baseUrl ? (
+                <p className="mt-1 break-all text-[10px] text-muted">
+                  Base URL: {baseUrl}
+                  {presets.find((item) => item.base_url === baseUrl)?.docs ? (
+                    <a className="ml-1 text-primary underline-offset-2 hover:underline" href={presets.find((item) => item.base_url === baseUrl)?.docs} target="_blank" rel="noreferrer">
+                      {t("获取 Key", "Get key")}
+                    </a>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="grid gap-2 sm:grid-cols-2">
             {kinds.map((item) => (
               <button
