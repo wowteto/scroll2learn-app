@@ -27,7 +27,7 @@ PROVIDER_PRESETS: dict[str, tuple[str, str]] = registry.ENV_PRESETS
 
 DEFAULT_TASK_CONFIG: dict[str, dict] = {
     "title": {"max_tokens": 80, "temperature": 0.4},
-    "post": {"max_tokens": 1000, "temperature": 0.7},
+    "post": {"max_tokens": 1600, "temperature": 0.7},
     "explain": {"max_tokens": 800, "temperature": 0.5},
     "debate": {"max_tokens": 1100, "temperature": 0.8},
     "eval": {"max_tokens": 400, "temperature": 0.1},

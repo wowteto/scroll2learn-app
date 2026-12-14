@@ -55,6 +55,9 @@ class OpenAICompatProvider(BaseProvider):
             body["stream"] = True
         if body["model"].startswith("openai/gpt-oss-") and settings.ai_reasoning_effort:
             body["reasoning_effort"] = settings.ai_reasoning_effort
+        if "deepseek" in body["model"].lower():
+            # 推理模型把 token 花在 reasoning 上会导致正文被截断
+            body["reasoning_effort"] = "none"
         # Cloudflare 的 Qwen 默认开 thinking，正文可能为空；只有它接受这个字段。
         if "api.cloudflare.com" in self.base_url and "qwen" in body["model"].lower():
             body["chat_template_kwargs"] = {"enable_thinking": False}
@@ -82,7 +85,7 @@ class OpenAICompatProvider(BaseProvider):
         last: ProviderError | None = None
         start = time.perf_counter()
 
-        for attempt in range(attempts):
+        for attempt in range(max(attempts, 4)):
             payload = variants[min(attempt, len(variants) - 1)]
             try:
                 async with self.client() as client:
@@ -95,10 +98,21 @@ class OpenAICompatProvider(BaseProvider):
                 continue
 
             if response.status_code >= 400:
-                # 有些服务不支持 response_format：去掉再试一次。
-                if response.status_code in (400, 422) and "response_format" in payload:
-                    last = ProviderError("bad_request", self.error_message(response), response.status_code)
-                    continue
+                # 有些服务不支持 response_format / reasoning_effort：去掉再试一次。
+                if response.status_code in (400, 422):
+                    stripped = dict(payload)
+                    changed = False
+                    if "response_format" in stripped:
+                        stripped.pop("response_format")
+                        changed = True
+                    if "reasoning_effort" in stripped:
+                        stripped.pop("reasoning_effort")
+                        changed = True
+                    if changed:
+                        payload = stripped
+                        variants.append(stripped)
+                        last = ProviderError("bad_request", self.error_message(response), response.status_code)
+                        continue
                 last = ProviderError(
                     classify_status(response.status_code),
                     self.error_message(response),
@@ -113,10 +127,16 @@ class OpenAICompatProvider(BaseProvider):
             message = choices[0].get("message") or {}
             text = (message.get("content") or "").strip()
             if not text:
-                last = ProviderError(
-                    "empty",
-                    f"模型返回空内容（finish_reason={choices[0].get('finish_reason', '')}）",
-                )
+                finish = str(choices[0].get("finish_reason") or "")
+                last = ProviderError("empty", f"模型返回空内容（finish_reason={finish}）")
+                if finish == "length":
+                    # 推理模型把 token 用在 reasoning 上：加大预算再试
+                    bigger = min(4096, int(payload.get("max_tokens", 800)) * 2)
+                    if bigger > int(payload.get("max_tokens", 800)):
+                        payload = {**payload, "max_tokens": bigger}
+                        variants.append(payload)
+                        attempts = max(attempts, attempt + 2)
+                        continue
                 if "response_format" in payload:
                     payload = {k: v for k, v in payload.items() if k != "response_format"}
                     variants.append(payload)
