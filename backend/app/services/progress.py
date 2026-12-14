@@ -37,7 +37,10 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
         ).all()
     )
     if domain:
-        nodes = [node for node in nodes if node.domain == domain] or nodes
+        filtered = [node for node in nodes if node.domain == domain]
+        if not filtered:
+            filtered = [node for node in nodes if node.domain and node.domain in domain]
+        nodes = filtered or nodes
     mastery = _mastery_map(db, user.id)
     prereqs = _prereqs(db)
     skipped = _recently_skipped(db, user.id)

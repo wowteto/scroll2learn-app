@@ -141,6 +141,11 @@ def next_step(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    from app.models import UserPreference
+
+    prefs = db.get(UserPreference, user.id)
+    if not domain and prefs and prefs.active_topic:
+        domain = prefs.active_topic[:64]
     result = progress.next_step(db, user, domain=domain)
     db.commit()
     return result

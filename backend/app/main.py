@@ -26,6 +26,7 @@ from app.routers import memory as memory_router
 from app.routers import notifications as notifications_router
 from app.routers import packs as packs_router
 from app.routers import posts as posts_router
+from app.routers import topic as topic_router
 from app.routers import providers as providers_router
 from app.services.ai import resolve_provider
 from app.services.seed import seed_database
@@ -114,6 +115,7 @@ api.include_router(auth_router.router)
 api.include_router(feed_router.router)
 api.include_router(content_router.router)
 api.include_router(posts_router.router)
+api.include_router(topic_router.router)
 api.include_router(learning_router.router)
 api.include_router(materials_router.router)
 api.include_router(memory_router.router)

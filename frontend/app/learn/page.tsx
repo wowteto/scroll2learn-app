@@ -141,13 +141,15 @@ export default function LearnPage() {
       showToast(data.message, data.covered ? "success" : "info");
       if (data.covered) void loadDashboard();
       try {
-        const gen = await request<{ count: number }>("/content/generate", {
+        const gen = await request<{ subtopics: Array<{ name: string }> }>("/learning/topic/expand", {
           method: "POST",
-          body: JSON.stringify({ topic: value, count: 3 }),
+          body: JSON.stringify({ goal: value, count: 4 }),
         });
-        showToast(`${gen.count} 张 AI 卡片已生成，回首页就能刷到`, "success");
+        const fresh = await request<typeof nextStep>("/learning/next-step");
+        setNextStep(fresh);
+        showToast(`${gen.subtopics.length} 个小关卡已生成，回首页就能刷到`, "success");
       } catch {
-        showToast("暂时无法生成卡片：先在 /setup 配置模型 Key", "info");
+        showToast("暂时无法细分成小关卡：先在 /setup 配置模型 Key", "info");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "目标解析失败");
