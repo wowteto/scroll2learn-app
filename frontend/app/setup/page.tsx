@@ -482,16 +482,30 @@ export default function SetupPage() {
               <label className="block text-xs font-semibold">
                 {t("模型", "Model")}
                 <div className="mt-1 flex gap-2">
-                  <input
-                    list="discovered-models"
-                    value={model}
-                    onChange={(event) => setModel(event.target.value.trim())}
-                    placeholder={kinds.find((item) => item.kind === kind)?.default_model || t("模型名", "Model name")}
-                    className="h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary"
-                  />
-                  <datalist id="discovered-models">
-                    {discovered.map((name) => <option key={name} value={name} />)}
-                  </datalist>
+                  {discovered.length ? (
+                    <select
+                      value={model}
+                      onChange={(event) => setModel(event.target.value)}
+                      className="h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary"
+                    >
+                      {model && !discovered.includes(model) ? <option value={model}>{model}</option> : null}
+                      {discovered.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={model}
+                      onChange={(event) => setModel(event.target.value.trim())}
+                      placeholder={kinds.find((item) => item.kind === kind)?.default_model || t("模型名", "Model name")}
+                      className="h-10 w-full rounded-xl border border-line bg-surface-2/50 px-3 text-sm outline-none focus:border-primary"
+                    />
+                  )}
+                  {discovered.length ? (
+                    <Button type="button" variant="ghost" className="h-10 shrink-0" onClick={() => setDiscovered([])}>
+                      {t("手动", "Manual")}
+                    </Button>
+                  ) : null}
                   <Button type="button" variant="outline" className="h-10 shrink-0" disabled={discovering} onClick={() => void pullModels()}>
                     {discovering ? t("拉取中", "Fetching") : t("拉取模型", "Fetch models")}
                   </Button>
