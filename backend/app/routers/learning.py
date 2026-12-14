@@ -136,14 +136,40 @@ def record_learning_event(
 
 
 @router.get("/roadmap")
-def roadmap(topic: str = "", user: User = Depends(get_current_user)) -> dict:
+def roadmap(
+    topic: str = "",
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
     from app import curricula
+    from app.models import UserMastery
 
+    key = curricula.match_key(topic)
+    topic = key or topic
     stages = curricula.match(topic)
+    if not stages:
+        return {"topic": topic, "stages": [], "note": "没有内置路线；可以直接生成自定义主题。"}
+    mastery = {row.node_id: row.score for row in db.scalars(select(UserMastery).where(UserMastery.user_id == user.id)).all()}
+    nodes = list(db.scalars(select(KnowledgeNode).where(KnowledgeNode.domain == topic[:64])).all())
+    blocked = False
+    payload = []
+    for stage in stages:
+        prefix = stage["name"] + "·"
+        owned = [node for node in nodes if node.name.startswith(prefix)]
+        if blocked:
+            status = "locked"
+        elif not owned:
+            status = "ready"
+        elif all(int(mastery.get(node.id, 0)) >= 70 for node in owned):
+            status = "mastered"
+        else:
+            status = "current"
+            blocked = True
+        payload.append({**stage, "status": status, "done": sum(1 for node in owned if int(mastery.get(node.id, 0)) >= 70), "total": len(owned)})
     return {
         "topic": topic,
-        "stages": stages or [],
-        "note": "高阶内容按阶段懒生成，避免一次性烧额度；点「开始这一阶」才会生成卡片和题。",
+        "stages": payload,
+        "note": "前一个阶段全部掌握（≥70）后才会解锁下一阶；内容按需生成。",
     }
 
 

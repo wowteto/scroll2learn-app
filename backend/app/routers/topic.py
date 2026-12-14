@@ -99,12 +99,27 @@ async def expand_topic(
     if provider.offline:
         raise HTTPException(status_code=503, detail="还没有可用的模型 Key")
 
-    goal = payload.goal.strip()[:64]
+    from app import curricula
+
+    raw_goal = payload.goal.strip()[:64]
+    goal = curricula.match_key(raw_goal) or raw_goal
     stage = (payload.stage or "").strip()[:40]
     existing = list(
         db.scalars(select(KnowledgeNode).where(KnowledgeNode.domain == goal).order_by(KnowledgeNode.difficulty)).all()
     )
     if stage:
+        from app.models import UserMastery
+
+        order = [item["name"] for item in (curricula.match(goal) or [])]
+        if order and stage in order:
+            index = order.index(stage)
+            if index > 0:
+                prev_prefix = order[index - 1] + "·"
+                prev_nodes = [node for node in existing if node.name.startswith(prev_prefix)]
+                if prev_nodes:
+                    mastery = {row.node_id: row.score for row in db.scalars(select(UserMastery).where(UserMastery.user_id == user.id)).all()}
+                    if any(int(mastery.get(node.id, 0)) < 70 for node in prev_nodes):
+                        raise HTTPException(status_code=409, detail=f"先把「{order[index - 1]}」全部掌握（≥70）再进入下一阶")
         existing = [node for node in existing if node.name.startswith(stage + "·")]
     if existing and not payload.force:
         prefs = db.get(UserPreference, user.id)

@@ -70,7 +70,31 @@ LADDERS: dict[str, list[Stage]] = {
 }
 
 
+def match_key(topic: str) -> str | None:
+    text = (topic or "").lower()
+    for key in LADDERS:
+        if key in topic:
+            return key
+    aliases = {
+        "math": "数学", "mathematics": "数学",
+        "cs": "计算机科学", "computer": "计算机科学", "编程": "计算机科学",
+        "ai": "人工智能", "机器学习": "人工智能",
+        "physics": "物理学", "物理": "物理学",
+        "biology": "生物学", "生物": "生物学",
+        "psychology": "心理学", "心理": "心理学",
+    }
+    for alias, key in aliases.items():
+        if alias in text:
+            return key
+    return None
+
+
 def match(topic: str) -> list[Stage] | None:
+    key = match_key(topic)
+    return LADDERS.get(key) if key else None
+
+
+def _unused(topic: str) -> list[Stage] | None:
     text = (topic or "").lower()
     for key, stages in LADDERS.items():
         if key in topic:

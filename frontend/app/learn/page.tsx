@@ -26,8 +26,9 @@ export default function LearnPage() {
   const [loading, setLoading] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [roadmap, setRoadmap] = useState<null | { topic: string; stages: Array<{ name: string; goal: string }> }>(null);
+  const [roadmap, setRoadmap] = useState<null | { topic: string; stages: Array<{ name: string; goal: string; status: string; done: number; total: number }> }>(null);
   const [stageBusy, setStageBusy] = useState("");
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
   const [topicInfo, setTopicInfo] = useState<null | {
     active_topic: string;
     subtopics: Array<{ slug: string; name: string; summary: string; score: number; quiz_count: number; status: string; post_id: string | null }>;
@@ -233,7 +234,7 @@ export default function LearnPage() {
       setTopicInfo(info);
       if (info?.active_topic) setGoal((prev) => prev || info.active_topic);
       if (info?.active_topic) {
-        const plan = await request<{ topic: string; stages: Array<{ name: string; goal: string }> }>(
+        const plan = await request<{ topic: string; stages: Array<{ name: string; goal: string; status: string; done: number; total: number }> }>(
           `/learning/roadmap?topic=${encodeURIComponent(info.active_topic)}`,
         );
         setRoadmap(plan);
@@ -310,27 +311,44 @@ export default function LearnPage() {
         <div className="mb-4 rounded-card border border-line bg-surface p-4 shadow-soft">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-semibold text-primary">完整路线</span>
-            <span className="text-[10px] text-muted">{roadmap.stages.length} 个阶段 · 按需生成</span>
+            <span className="text-[10px] text-muted">
+              {roadmap.stages.length} 个阶段 · {roadmap.stages.filter((s) => s.status === "mastered").length} 已通关
+            </span>
+            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setRoadmapOpen((v) => !v)}>
+              {roadmapOpen ? "收起" : "展开全部"}
+            </Button>
           </div>
           <div className="mt-2 space-y-1">
-            {roadmap.stages.map((stage) => (
+            {(roadmapOpen ? roadmap.stages : roadmap.stages.slice(0, 5)).map((stage) => (
               <div key={stage.name} className="flex items-center gap-2 rounded-xl border border-line/60 px-2 py-1.5 text-[11px]">
+                <span className={stage.status === "mastered" ? "text-success" : stage.status === "current" ? "text-primary" : stage.status === "locked" ? "text-muted" : "text-muted"}>
+                  {stage.status === "mastered" ? "✓" : stage.status === "current" ? "▶" : stage.status === "locked" ? "🔒" : "○"}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">{stage.name}</span>
+                  {stage.total ? <span className="ml-1 text-muted">{stage.done}/{stage.total}</span> : null}
                   <span className="ml-1 text-muted">{stage.goal}</span>
                 </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={stageBusy !== ""}
-                  onClick={() => void startStage(stage.name)}
-                >
-                  {stageBusy === stage.name ? "生成中" : "开始这一阶"}
-                </Button>
+                {stage.status === "mastered" ? (
+                  <span className="text-success">已通关</span>
+                ) : stage.status === "locked" ? (
+                  <span className="text-muted">先过前一阶</span>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={stageBusy !== ""}
+                    onClick={() => void startStage(stage.name)}
+                  >
+                    {stageBusy === stage.name ? "生成中" : stage.total ? "继续这一阶" : "开始这一阶"}
+                  </Button>
+                )}
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-muted">只生成当前阶段的卡片与题；后面的阶段等走到再生成，避免一次烧光额度。</p>
+          <p className="mt-2 text-[10px] text-muted">
+            前一阶段全部 ≥70 才解锁下一阶；内容按需生成，不会一次烧光额度。
+          </p>
         </div>
       ) : null}
 
