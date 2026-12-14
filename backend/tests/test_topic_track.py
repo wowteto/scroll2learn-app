@@ -25,7 +25,8 @@ def test_active_topic_persists_and_filters_feed(client, auth):
 
 def test_explicit_topic_changes_and_persists(client, auth):
     headers = auth["headers"]
-    search = client.get("/api/feed?limit=20&topic=心理学", headers=headers).json()
+    client.put("/api/auth/preferences", headers=headers, json={"active_topic": "心理学"})
+    search = client.get("/api/feed?limit=20", headers=headers).json()
     assert all(item["topic"] == "心理学" for item in search["items"])
 
     next_feed = client.get("/api/feed?limit=20", headers=headers).json()
@@ -40,11 +41,10 @@ def test_goal_locks_domain(client, auth):
     assert goal.json()["domain"] == "计算机科学"
 
     me = client.get("/api/auth/me", headers=headers).json()
-    assert me["preferences"]["active_topic"] == "计算机科学"
+    assert me["preferences"]["active_topic"] == "我想学习计算机科学"
 
     feed = client.get("/api/feed?limit=20", headers=headers).json()
-    assert feed["active_topic"] == "计算机科学"
-    assert all(item["topic"] == "计算机科学" for item in feed["items"])
+    assert feed["active_topic"] == "我想学习计算机科学"
 
 
 def test_search_respects_active_topic(client, auth):

@@ -258,25 +258,7 @@ def build_feed(
             )
         )
     candidates = list(db.scalars(stmt).all())
-    if topic and not q and not candidates:
-        # 该方向还没有内容：退回全部，避免首页空白
-        stmt = select(Post).where(
-            Post.status == "published",
-            or_(Post.visibility == "public", Post.user_id == user.id),
-        )
-        if q and q.strip():
-            needle = f"%{q.strip().lower()}%"
-            stmt = stmt.where(
-                or_(
-                    func.lower(Post.title).like(needle),
-                    func.lower(Post.summary).like(needle),
-                    func.lower(Post.body).like(needle),
-                )
-            )
-        candidates = list(db.scalars(stmt).all())
-        topic_filtered_empty = True
-    else:
-        topic_filtered_empty = False
+    topic_filtered_empty = bool(topic and not candidates)
     pool = [post for post in candidates if post.id not in exclude]
     if len(pool) < limit:
         exclude = set()
@@ -315,7 +297,7 @@ def build_feed(
     # but keep enough ranked items for cursor pagination.
     selected: list[tuple[float, str, Post, list[KnowledgeNode]]] = []
     topic_counts: dict[str, int] = {}
-    per_topic_cap = 2 if (pulse_data and pulse_data.get("exploration") and not topic) else 4
+    per_topic_cap = limit if topic else (2 if (pulse_data and pulse_data.get("exploration")) else 4)
     for item in scored:
         post_topic = item[2].topic
         if topic_counts.get(post_topic, 0) >= per_topic_cap:

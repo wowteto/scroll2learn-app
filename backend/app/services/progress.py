@@ -39,8 +39,25 @@ def next_step(db: Session, user: User, *, domain: str | None = None) -> dict:
     if domain:
         filtered = [node for node in nodes if node.domain == domain]
         if not filtered:
-            filtered = [node for node in nodes if node.domain and node.domain in domain]
-        nodes = filtered or nodes
+            linked = set(
+                db.scalars(
+                    select(PostKnowledge.node_id)
+                    .join(Post, Post.id == PostKnowledge.post_id)
+                    .where(Post.topic == domain)
+                ).all()
+            )
+            filtered = [node for node in nodes if node.id in linked]
+        if not filtered:
+            return {
+                "done": True,
+                "node": None,
+                "reason": "这个主题还没有知识点；先在 /learn 生成，或解除锁定。",
+                "path": [],
+                "post": None,
+                "mastered": 0,
+                "total": len(nodes),
+            }
+        nodes = filtered
     mastery = _mastery_map(db, user.id)
     prereqs = _prereqs(db)
     skipped = _recently_skipped(db, user.id)

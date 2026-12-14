@@ -21,11 +21,55 @@ router = APIRouter(prefix="/learning/topic", tags=["learning"])
 class ExpandIn(BaseModel):
     goal: str = Field(min_length=2, max_length=120)
     count: int = Field(default=4, ge=2, le=6)
+    force: bool = False
 
 
 SPLIT_PROMPT = """把学习目标拆成 {count} 个由浅入深的小关卡。
 只输出 JSON：{"subtopics":[{"name":"...","summary":"...","difficulty":1,"quiz":{"question":"...","options":["...","...","..."],"answer":0,"explanation":"..."}}]}
 要求：每个 name 不超过 20 字；difficulty 1-3；quiz 必须能单独作答，answer 是正确选项下标。"""
+
+
+@router.get("")
+def current_topic(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.models import UserMastery, UserPreference
+    from sqlalchemy import func
+
+    prefs = db.get(UserPreference, user.id)
+    active = (prefs.active_topic if prefs else "") or ""
+    if not active:
+        return {"active_topic": "", "subtopics": [], "mastered": 0, "total": 0}
+    nodes = list(
+        db.scalars(
+            select(KnowledgeNode).where(KnowledgeNode.domain == active[:64]).order_by(KnowledgeNode.difficulty, KnowledgeNode.slug)
+        ).all()
+    )
+    mastery = {row.node_id: row.score for row in db.scalars(select(UserMastery).where(UserMastery.user_id == user.id)).all()}
+    subtopics = []
+    for node in nodes:
+        post_id = db.scalar(
+            select(Post.id)
+            .join(PostKnowledge, PostKnowledge.post_id == Post.id)
+            .where(PostKnowledge.node_id == node.id, Post.status == "published", Post.visibility == "public")
+            .limit(1)
+        )
+        subtopics.append({
+            "slug": node.slug,
+            "name": node.name,
+            "summary": node.summary,
+            "difficulty": node.difficulty,
+            "score": int(mastery.get(node.id, 0)),
+            "quiz_count": len((node.quiz or {}).get("tiers") or []) if isinstance(node.quiz, dict) else 0,
+            "post_id": post_id,
+        })
+    return {
+        "active_topic": active,
+        "subtopics": subtopics,
+        "mastered": sum(1 for item in subtopics if item["score"] >= 70),
+        "total": len(subtopics),
+    }
 
 
 @router.post("/expand")
@@ -39,6 +83,26 @@ async def expand_topic(
         raise HTTPException(status_code=503, detail="还没有可用的模型 Key")
 
     goal = payload.goal.strip()[:64]
+    existing = list(
+        db.scalars(select(KnowledgeNode).where(KnowledgeNode.domain == goal).order_by(KnowledgeNode.difficulty)).all()
+    )
+    if existing and not payload.force:
+        prefs = db.get(UserPreference, user.id)
+        if prefs is None:
+            prefs = UserPreference(user_id=user.id, topics=[], persona_settings={}, notification_settings={}, theme="system")
+            db.add(prefs)
+        prefs.active_topic = goal
+        prefs.topics = list(dict.fromkeys([*(prefs.topics or []), goal]))
+        db.commit()
+        return {
+            "ok": True,
+            "goal": goal,
+            "reused": True,
+            "subtopics": [{"slug": node.slug, "name": node.name} for node in existing],
+            "posts": [],
+            "errors": [],
+        }
+
     persona = db.scalar(select(AIPersona).where(AIPersona.enabled.is_(True)).order_by(AIPersona.key))
     if persona is None:
         raise HTTPException(status_code=400, detail="没有人格可用")

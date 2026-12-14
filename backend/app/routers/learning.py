@@ -330,9 +330,10 @@ async def set_goal(
     plan, result = await learning.generate_goal_plan(db, user, payload.goal.strip(), all_nodes, domains)
 
     profile.goal = payload.goal.strip()
-    if plan.get("domain") and prefs is not None:
-        prefs.topics = list(dict.fromkeys([*(prefs.topics or []), plan["domain"]]))
-        prefs.active_topic = plan["domain"]
+    if prefs is not None:
+        # 锁定原始目标文本（与 expand 生成的内容同一命名空间）
+        prefs.active_topic = payload.goal.strip()[:64]
+        prefs.topics = list(dict.fromkeys([*(prefs.topics or []), payload.goal.strip()[:64]]))
     learning.record_event(db, user, profile, "goal", payload={"goal": payload.goal.strip(), "domain": plan.get("domain", "")})
     db.commit()
 

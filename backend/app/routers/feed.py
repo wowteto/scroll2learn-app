@@ -45,9 +45,6 @@ def get_feed(
 ) -> dict:
     profile = _profile(db, user)
     prefs = db.get(UserPreference, user.id)
-    if topic and prefs is not None and prefs.active_topic != topic:
-        prefs.active_topic = topic
-        prefs.topics = list(dict.fromkeys([*(prefs.topics or []), topic]))
     effective_topic = topic or (prefs.active_topic if prefs else None)
     pulse_data = pulse.read_pulse(db, user, profile)
     items, next_cursor = recommender.build_feed(

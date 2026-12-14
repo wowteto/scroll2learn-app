@@ -31,7 +31,7 @@ export default function LearnPage() {
     done: boolean;
     node: { slug: string; name: string; domain: string } | null;
     reason: string;
-    path: Array<{ name: string; status: string; score: number }>;
+    path: Array<{ slug: string; name: string; status: string; score: number }>;
     post: { id: string; title: string } | null;
     mastered: number;
     total: number;
@@ -204,7 +204,7 @@ export default function LearnPage() {
       done: boolean;
       node: { slug: string; name: string; domain: string } | null;
       reason: string;
-      path: Array<{ name: string; status: string; score: number }>;
+      path: Array<{ slug: string; name: string; status: string; score: number }>;
       post: { id: string; title: string } | null;
       mastered: number;
       total: number;
@@ -282,13 +282,20 @@ export default function LearnPage() {
             <p className="mt-1 text-sm text-muted">{nextStep.reason}</p>
           )}
           {nextStep.path?.length ? (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {nextStep.path.map((item) => (
-                <span key={item.name} className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted">
-                  {item.status === "mastered" ? "✓ " : item.status === "current" ? "▶ " : ""}
-                  {item.name}
-                </span>
-              ))}
+            <div className="mt-2">
+              <p className="mb-1 text-[10px] font-semibold text-muted">子主题（点一下进入小测）</p>
+              <div className="flex flex-wrap gap-1">
+                {nextStep.path.map((item) => (
+                  <Link
+                    key={item.slug}
+                    href={`/quiz/${item.slug}`}
+                    className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] text-muted transition hover:bg-primary-soft hover:text-primary"
+                  >
+                    {item.status === "mastered" ? "✓ " : item.status === "current" ? "▶ " : ""}
+                    {item.name}
+                  </Link>
+                ))}
+              </div>
             </div>
           ) : null}
           {nextStep.node ? (

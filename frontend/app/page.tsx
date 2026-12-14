@@ -320,7 +320,7 @@ export default function FeedPage() {
         <EmptyState
           title={query ? "没有搜到这篇知识" : "这个主题还没有内容"}
           description={query ? t("换个关键词，或把这个主题变成学习目标，让 AI 来规划。", "Try another keyword, or turn this topic into a goal and let AI plan it.") : t("先看看全部主题，或输入你想学的内容。", "Browse all topics, or type what you want to learn.")}
-          action={{ label: t("回到全部", "Show all"), onClick: () => { setSearch(""); setTopic(null); } }}
+          action={{ label: t("去学习页生成", "Generate in Learn"), onClick: () => { window.location.href = "/learn"; } }}
         />
       ) : (
         <>
