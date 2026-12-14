@@ -140,6 +140,15 @@ export default function LearnPage() {
       setResult(data);
       showToast(data.message, data.covered ? "success" : "info");
       if (data.covered) void loadDashboard();
+      try {
+        const gen = await request<{ count: number }>("/content/generate", {
+          method: "POST",
+          body: JSON.stringify({ topic: value, count: 3 }),
+        });
+        showToast(`${gen.count} 张 AI 卡片已生成，回首页就能刷到`, "success");
+      } catch {
+        showToast("暂时无法生成卡片：先在 /setup 配置模型 Key", "info");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "目标解析失败");
     } finally {

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import AIPersona, KnowledgeNode, Post, PostKnowledge, PostSource, User, new_id
+from app.models import AIPersona, KnowledgeNode, Post, PostKnowledge, PostSource, User, UserPreference, new_id
 from app.services import ai
 from app.services.prompts import get_prompt, render_template
 
@@ -133,6 +133,12 @@ async def generate_cards(
             )
         created.append({"id": post.id, "title": post.title})
         ai.log_result(db, result, user_id=user.id, prompt_key="post_generate", prompt_version=prompt.version if prompt else "")
+    prefs = db.get(UserPreference, user.id)
+    if prefs is None:
+        prefs = UserPreference(user_id=user.id, topics=[], persona_settings={}, notification_settings={}, theme="system")
+        db.add(prefs)
+    prefs.active_topic = payload.topic[:64]
+    prefs.topics = list(dict.fromkeys([*(prefs.topics or []), payload.topic[:64]]))
     db.commit()
     if not created:
         raise HTTPException(status_code=502, detail=f"生成失败：{errors[0] if errors else '模型没有返回可用内容'}")

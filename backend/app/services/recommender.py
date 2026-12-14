@@ -258,6 +258,25 @@ def build_feed(
             )
         )
     candidates = list(db.scalars(stmt).all())
+    if topic and not candidates:
+        # 该方向还没有内容：退回全部，避免首页空白
+        stmt = select(Post).where(
+            Post.status == "published",
+            or_(Post.visibility == "public", Post.user_id == user.id),
+        )
+        if q and q.strip():
+            needle = f"%{q.strip().lower()}%"
+            stmt = stmt.where(
+                or_(
+                    func.lower(Post.title).like(needle),
+                    func.lower(Post.summary).like(needle),
+                    func.lower(Post.body).like(needle),
+                )
+            )
+        candidates = list(db.scalars(stmt).all())
+        topic_filtered_empty = True
+    else:
+        topic_filtered_empty = False
     pool = [post for post in candidates if post.id not in exclude]
     if len(pool) < limit:
         exclude = set()
