@@ -123,7 +123,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     setToken(null);
     setUser(null);
-    setStatus("guest");
+    try {
+      const auto = await apiFetch<{ access_token: string; user: ProfilePayload }>("/auth/local-auto", {
+        method: "POST",
+      });
+      localStorage.setItem(TOKEN_KEY, auto.access_token);
+      setToken(auto.access_token);
+      applyUser(auto.user);
+      setStatus("ready");
+      return;
+    } catch {
+      setStatus("guest");
+    }
   }, [applyUser]);
 
   useEffect(() => {
