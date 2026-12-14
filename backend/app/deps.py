@@ -52,7 +52,8 @@ def require_admin(
 ) -> User | None:
     """Admin access via env token or a user whose role is admin."""
     token = (x_admin_token or "").strip()
-    if token and settings.admin_token and token == settings.admin_token:
+    configured = active_admin_token()
+    if token and configured and configured not in PLACEHOLDER_TOKENS and token == configured:
         set_admin_context(db)
         return None
     user = _user_from_credentials(credentials, db)
