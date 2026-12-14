@@ -258,7 +258,7 @@ def build_feed(
             )
         )
     candidates = list(db.scalars(stmt).all())
-    if topic and not candidates:
+    if topic and not q and not candidates:
         # 该方向还没有内容：退回全部，避免首页空白
         stmt = select(Post).where(
             Post.status == "published",
